@@ -19,17 +19,19 @@ npm run preview   # sirve dist/
 
 ## Alternativas incorrectas
 
-Se eligen según qué tan parecido es cada animal al correcto (`src/quiz.ts`, `similarity`): mismo grupo visual (+5), misma familia (+3), mismo orden (+2), misma clase (+1), mismo género (+1), y +1 si es de la misma categoría. Los datos están en `src/taxonomy.ts`; el *grupo visual* junta animales que se confunden aunque no sean parientes (coipo, castor y nutrias; pingüinos y frailecillo).
+Se eligen según qué tan parecido es cada animal al correcto (`src/quiz.ts`, `similarity`): mismo grupo visual (+5), misma familia (+3), mismo orden (+2), misma clase (+1), mismo género (+1), y +1 si es de la misma categoría. La clasificación está en `src/taxonomy.ts`; el *grupo visual* junta animales que se confunden aunque no sean parientes (coipo, castor y nutrias; pingüinos y frailecillo; felinos grandes y pequeños por separado).
 
-- **Fácil:** al azar dentro de la categoría.
-- **Normal:** una muy parecida y las demás de la misma clase.
-- **Difícil:** las más parecidas.
+Como algunos grupos tienen pocos animales en el juego, `src/lookalikes.ts` agrega unas 300 especies parecidas que **solo aparecen como alternativas** (por ejemplo, Taruca, Muntíaco y Chital para los ciervos).
 
-Nunca se ofrece una alternativa cuyo nombre también sea válido para el animal correcto.
+- **Fácil:** una alternativa parecida y las demás del mismo tipo (aves con aves…).
+- **Normal:** las tres del mismo grupo visual.
+- **Difícil:** las más cercanas: mismo género o familia primero.
+
+Nunca se muestran juntos dos animales que harían la pregunta ambigua: si un nombre es alias del otro (Chungungo, «nutria marina», y Nutria marina) o si un nombre es el otro con un apellido (Cebra y Cebra de Grévy).
 
 ## Agregar animales
 
-Edita `src/animals.ts`. Cada animal necesita su nombre en español, su nombre científico (para buscar la foto) y, opcionalmente, otros nombres aceptados en `aliases`. Si el género es nuevo, agrégalo en `src/taxonomy.ts`.
+Edita `src/animals.ts`. Cada animal necesita su nombre en español, su nombre científico (para buscar la foto) y, opcionalmente, otros nombres aceptados en `aliases`. Si el género es nuevo, agrégalo en `src/taxonomy.ts`. Para sumar alternativas parecidas, agrégalas en `src/lookalikes.ts`.
 
 ## Publicación
 

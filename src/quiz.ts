@@ -1,4 +1,5 @@
 import type { Animal } from "./animals";
+import { lookalikes } from "./lookalikes";
 import { taxonOf } from "./taxonomy";
 
 export type Mode = "alternativas" | "texto";
@@ -96,11 +97,17 @@ export function similarity(a: Animal, b: Animal): number {
   return score;
 }
 
-/** Si un nombre de uno es el nombre principal del otro, la pregunta sería ambigua. */
-function ambiguous(a: Animal, b: Animal): boolean {
+/**
+ * Dos animales no pueden aparecer juntos si la pregunta quedaría ambigua:
+ * - un nombre de uno es el nombre principal del otro (Chungungo, alias «nutria marina», y Nutria marina);
+ * - un nombre principal es el otro más un apellido (Cebra y Cebra de Grévy; Leopardo y Leopardo de Amur).
+ */
+export function ambiguous(a: Animal, b: Animal): boolean {
   const namesA = new Set(acceptedNames(a).map(normalize));
   const namesB = new Set(acceptedNames(b).map(normalize));
-  return namesA.has(normalize(b.name)) || namesB.has(normalize(a.name));
+  const nameA = normalize(a.name);
+  const nameB = normalize(b.name);
+  return namesA.has(nameB) || namesB.has(nameA) || nameB.startsWith(nameA + " ") || nameA.startsWith(nameB + " ");
 }
 
 /** Toma `count` elementos al azar, con probabilidad proporcional a su peso. */
@@ -121,11 +128,26 @@ function weightedSample<T>(items: { item: T; weight: number }[], count: number):
   return out;
 }
 
+interface Candidate {
+  animal: Animal;
+  score: number;
+  sameClass: boolean;
+  sameLook: boolean;
+}
+
+function byScoreWithJitter(candidates: Candidate[], jitter: number): Candidate[] {
+  return candidates
+    .map((c) => ({ c, key: c.score + Math.random() * jitter }))
+    .sort((x, y) => y.key - x.key)
+    .map((x) => x.c);
+}
+
 /**
  * Elige alternativas incorrectas.
- * - facil: al azar dentro de la categoría.
- * - normal: al azar, pero favoreciendo animales parecidos (de cualquier categoría).
- * - dificil: los más parecidos (mismo grupo visual o familia), con algo de variación.
+ * - facil: una muy parecida y el resto de la misma clase (ave con ave, mamífero con mamífero…).
+ * - normal: todas del mismo grupo visual (felinos con felinos, ciervos con ciervos…),
+ *   incluyendo especies parecidas que no tienen pregunta propia.
+ * - dificil: las más cercanas: mismo género o familia primero.
  */
 export function pickDistractors(
   answer: Animal,
@@ -135,50 +157,58 @@ export function pickDistractors(
   difficulty: Difficulty = "normal",
 ): Animal[] {
   const inCategory = new Set(categoryPool.map((a) => a.scientific));
-  const seen = new Set<string>([normalize(answer.name)]);
-  const candidates: { animal: Animal; score: number; sameClass: boolean }[] = [];
-  const source = difficulty === "facil" ? categoryPool : allAnimals;
+  const answerLook = taxonOf(answer.scientific)?.[3];
+  const source = difficulty === "facil" ? allAnimals : [...allAnimals, ...lookalikes];
+  const seenNames = new Set<string>([normalize(answer.name)]);
+  const seenSci = new Set<string>([answer.scientific]);
+  const candidates: Candidate[] = [];
   for (const animal of shuffle(source)) {
     const key = normalize(animal.name);
-    if (animal.scientific === answer.scientific || seen.has(key) || ambiguous(answer, animal)) continue;
-    seen.add(key);
-    // Un pequeño bono a los de la misma categoría: la región no delata la respuesta.
+    if (seenSci.has(animal.scientific) || seenNames.has(key) || ambiguous(answer, animal)) continue;
+    seenNames.add(key);
+    seenSci.add(animal.scientific);
     const sim = similarity(answer, animal);
-    candidates.push({ animal, score: sim + (inCategory.has(animal.scientific) ? 1 : 0), sameClass: sim >= 1 });
+    candidates.push({
+      animal,
+      // Un pequeño bono a los de la misma categoría: así la región no delata la respuesta.
+      score: sim + (inCategory.has(animal.scientific) ? 1 : 0),
+      sameClass: sim >= 1,
+      sameLook: answerLook !== undefined && taxonOf(animal.scientific)?.[3] === answerLook,
+    });
   }
 
-  let picked: Animal[];
+  let picked: Candidate[];
   if (difficulty === "facil") {
-    picked = candidates.slice(0, count).map((c) => c.animal);
-  } else if (difficulty === "normal") {
-    // Una muy parecida y el resto de la misma clase (ave con ave, mamífero con mamífero…).
-    const sorted = [...candidates].sort((x, y) => y.score - x.score);
+    const sorted = byScoreWithJitter(candidates, 0);
     const closeOnes = sorted.filter((c) => c.score >= (sorted[0]?.score ?? 0) - 1);
     const first = closeOnes[Math.floor(Math.random() * closeOnes.length)];
     const rest = candidates.filter((c) => c !== first && c.sameClass);
     picked = [
-      ...(first ? [first.animal] : []),
+      ...(first ? [first] : []),
       ...weightedSample(
-        rest.map((c) => ({ item: c.animal, weight: 1.5 ** c.score })),
+        rest.map((c) => ({ item: c, weight: 1.5 ** c.score })),
         count - (first ? 1 : 0),
       ),
     ];
+  } else if (difficulty === "normal") {
+    const sameLook = candidates.filter((c) => c.sameLook);
+    picked = weightedSample(
+      sameLook.map((c) => ({ item: c, weight: 1.6 ** c.score })),
+      count,
+    );
   } else {
-    picked = candidates
-      .map((c) => ({ animal: c.animal, key: c.score + Math.random() * 2 }))
-      .sort((x, y) => y.key - x.key)
-      .slice(0, count)
-      .map((c) => c.animal);
+    picked = byScoreWithJitter(candidates, 1).slice(0, count);
   }
 
-  // Si faltan (categoría muy pequeña), se completa con cualquiera.
-  for (const animal of shuffle(allAnimals)) {
-    if (picked.length >= count) break;
-    if (animal.scientific === answer.scientific || picked.includes(animal) || ambiguous(answer, animal)) continue;
-    if (picked.some((p) => normalize(p.name) === normalize(animal.name))) continue;
-    picked.push(animal);
-  }
-  return picked;
+  // Las alternativas tampoco pueden ser ambiguas entre sí (Leopardo y Leopardo de Amur).
+  const result: Candidate[] = [];
+  const add = (c: Candidate): void => {
+    if (result.length < count && !result.includes(c) && !result.some((r) => ambiguous(r.animal, c.animal))) result.push(c);
+  };
+  picked.forEach(add);
+  // Si el grupo es muy pequeño, se completa con los más parecidos que queden.
+  byScoreWithJitter(candidates, 1).forEach(add);
+  return result.map((c) => c.animal);
 }
 
 export function hintFor(name: string): string {

@@ -9,9 +9,9 @@ const MODE_KEY = "animal-quiz:mode";
 const DIFFICULTY_KEY = "animal-quiz:difficulty";
 
 const DIFFICULTIES: { value: Difficulty; label: string; text: string }[] = [
-  { value: "facil", label: "Fácil", text: "Alternativas al azar de la misma categoría" },
-  { value: "normal", label: "Normal", text: "Una alternativa muy parecida y las demás del mismo tipo (aves con aves…)" },
-  { value: "dificil", label: "Difícil", text: "Solo parientes o animales que se ven casi iguales" },
+  { value: "facil", label: "Fácil", text: "Una alternativa parecida y las demás del mismo tipo (aves con aves, mamíferos con mamíferos…)" },
+  { value: "normal", label: "Normal", text: "Todas las alternativas se parecen: felinos con felinos, ciervos con ciervos…" },
+  { value: "dificil", label: "Difícil", text: "Parientes cercanos: especies del mismo género o familia" },
 ];
 
 interface Question {

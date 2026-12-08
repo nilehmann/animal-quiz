@@ -4,6 +4,8 @@
  * El grupo visual junta animales que se confunden a simple vista aunque no sean parientes
  * (p. ej. coipo, castor, capibara y nutrias; o pingüinos y frailecillos).
  */
+import { lookalikeTaxa } from "./lookalikes";
+
 export type Taxon = readonly [cls: string, order: string, family: string, look: string];
 
 const M = "Mammalia";
@@ -13,13 +15,13 @@ const AM = "Amphibia";
 const F = "Actinopterygii";
 
 export const taxonomy: Record<string, Taxon> = {
-  // Felinos
-  Acinonyx: [M, "Carnivora", "Felidae", "felino"],
-  Felis: [M, "Carnivora", "Felidae", "felino"],
-  Leopardus: [M, "Carnivora", "Felidae", "felino"],
-  Lynx: [M, "Carnivora", "Felidae", "felino"],
-  Panthera: [M, "Carnivora", "Felidae", "felino"],
-  Puma: [M, "Carnivora", "Felidae", "felino"],
+  // Felinos (grandes y pequeños)
+  Acinonyx: [M, "Carnivora", "Felidae", "felino-grande"],
+  Felis: [M, "Carnivora", "Felidae", "felino-pequeño"],
+  Leopardus: [M, "Carnivora", "Felidae", "felino-pequeño"],
+  Lynx: [M, "Carnivora", "Felidae", "felino-pequeño"],
+  Panthera: [M, "Carnivora", "Felidae", "felino-grande"],
+  Puma: [M, "Carnivora", "Felidae", "felino-grande"],
   // Cánidos y parecidos
   Canis: [M, "Carnivora", "Canidae", "canido"],
   Chrysocyon: [M, "Carnivora", "Canidae", "canido"],
@@ -100,14 +102,14 @@ export const taxonomy: Record<string, Taxon> = {
   Octodon: [M, "Rodentia", "Octodontidae", "roedor"],
   Sciurus: [M, "Rodentia", "Sciuridae", "roedor"],
   Oryctolagus: [M, "Lagomorpha", "Leporidae", "roedor"],
-  // Primates
+  // Primates (simios y monos)
   Alouatta: [M, "Primates", "Atelidae", "primate"],
   Cebuella: [M, "Primates", "Callitrichidae", "primate"],
-  Gorilla: [M, "Primates", "Hominidae", "primate"],
+  Gorilla: [M, "Primates", "Hominidae", "simio"],
   Lemur: [M, "Primates", "Lemuridae", "primate"],
   Macaca: [M, "Primates", "Cercopithecidae", "primate"],
-  Pan: [M, "Primates", "Hominidae", "primate"],
-  Pongo: [M, "Primates", "Hominidae", "primate"],
+  Pan: [M, "Primates", "Hominidae", "simio"],
+  Pongo: [M, "Primates", "Hominidae", "simio"],
   Sapajus: [M, "Primates", "Cebidae", "primate"],
   // Marsupiales
   Dromiciops: [M, "Microbiotheria", "Microbiotheriidae", "marsupial"],
@@ -222,5 +224,5 @@ export const taxonomy: Record<string, Taxon> = {
 };
 
 export function taxonOf(scientific: string): Taxon | undefined {
-  return taxonomy[scientific.split(" ")[0] ?? ""];
+  return lookalikeTaxa[scientific] ?? taxonomy[scientific.split(" ")[0] ?? ""];
 }
