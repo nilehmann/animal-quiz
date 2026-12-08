@@ -1,11 +1,18 @@
 import "./style.css";
 import { categories, type Animal, type Category } from "./animals";
 import { fetchPhotos, preloadImage, type AnimalPhoto } from "./api";
-import { acceptedNames, checkAnswer, hintFor, pickDistractors, shuffle, type Mode } from "./quiz";
+import { acceptedNames, checkAnswer, hintFor, pickDistractors, shuffle, type Difficulty, type Mode } from "./quiz";
 
 const QUESTIONS_PER_GAME = 10;
 const OPTIONS = 4;
 const MODE_KEY = "animal-quiz:mode";
+const DIFFICULTY_KEY = "animal-quiz:difficulty";
+
+const DIFFICULTIES: { value: Difficulty; label: string; text: string }[] = [
+  { value: "facil", label: "Fácil", text: "Alternativas al azar de la misma categoría" },
+  { value: "normal", label: "Normal", text: "Una alternativa muy parecida y las demás del mismo tipo (aves con aves…)" },
+  { value: "dificil", label: "Difícil", text: "Solo parientes o animales que se ven casi iguales" },
+];
 
 interface Question {
   animal: Animal;
@@ -22,6 +29,7 @@ interface Answer {
 
 interface Game {
   mode: Mode;
+  difficulty: Difficulty;
   category: Category;
   questions: Question[];
   index: number;
@@ -70,6 +78,11 @@ function loadMode(): Mode {
   return stored === "texto" ? "texto" : "alternativas";
 }
 
+function loadDifficulty(): Difficulty {
+  const stored = localStorage.getItem(DIFFICULTY_KEY);
+  return DIFFICULTIES.some((d) => d.value === stored) ? (stored as Difficulty) : "normal";
+}
+
 function saveMode(mode: Mode): void {
   localStorage.setItem(MODE_KEY, mode);
   history.replaceState(null, "", `#${mode}`);
@@ -95,6 +108,7 @@ function showHome(): void {
       mode = value;
       saveMode(mode);
       for (const b of modes.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === btn));
+      difficultySection.hidden = mode !== "alternativas";
     });
     return btn;
   };
@@ -105,6 +119,27 @@ function showHome(): void {
     modeButton("alternativas", "🔘 Alternativas", "Elige entre 4 opciones"),
     modeButton("texto", "⌨️ Texto libre", "Escribe el nombre del animal"),
   );
+
+  let difficulty = loadDifficulty();
+  const difficultyText = h("p", { class: "muted small difficulty-text" });
+  const difficultyButtons = DIFFICULTIES.map((d) => {
+    const btn = h("button", { type: "button", "aria-pressed": String(d.value === difficulty) }, d.label);
+    btn.addEventListener("click", () => {
+      difficulty = d.value;
+      localStorage.setItem(DIFFICULTY_KEY, difficulty);
+      difficultyButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(DIFFICULTIES[i]!.value === difficulty)));
+      difficultyText.textContent = d.text;
+    });
+    return btn;
+  });
+  difficultyText.textContent = DIFFICULTIES.find((d) => d.value === difficulty)!.text;
+  const difficultySection = h(
+    "div",
+    { class: "difficulty" },
+    h("div", { class: "segmented", role: "group", "aria-label": "Dificultad de las alternativas" }, h("span", { class: "muted" }, "Dificultad:"), ...difficultyButtons),
+    difficultyText,
+  );
+  difficultySection.hidden = mode !== "alternativas";
 
   const grid = h(
     "div",
@@ -128,7 +163,7 @@ function showHome(): void {
       h("h1", {}, "¿Qué animal es?"),
       h("p", { class: "muted" }, "Mira la foto y adivina el nombre del animal."),
     ),
-    h("section", {}, h("h2", {}, "1. Elige el modo"), modes),
+    h("section", {}, h("h2", {}, "1. Elige el modo"), modes, difficultySection),
     h("section", {}, h("h2", {}, "2. Elige una categoría"), grid),
     footer(),
   );
@@ -168,6 +203,7 @@ function showError(message: string, retry: () => void): void {
 }
 
 async function startGame(mode: Mode, category: Category): Promise<void> {
+  const difficulty = loadDifficulty();
   showLoading("Buscando fotos de animales…");
   const allAnimals = categories.find((c) => c.id === "todas")?.animals ?? category.animals;
   // Se piden algunas extra por si alguna especie no tiene foto.
@@ -189,14 +225,14 @@ async function startGame(mode: Mode, category: Category): Promise<void> {
   const questions: Question[] = chosen.map((animal) => ({
     animal,
     photo: photos.get(animal)!,
-    options: shuffle([animal, ...pickDistractors(animal, category.animals, allAnimals, OPTIONS - 1)]),
+    options: shuffle([animal, ...pickDistractors(animal, category.animals, allAnimals, OPTIONS - 1, difficulty)]),
   }));
 
   // Espera solo la primera foto; el resto se descarga en segundo plano.
   await preloadImage(questions[0]!.photo).catch(() => undefined);
   for (const q of questions.slice(1)) void preloadImage(q.photo).catch(() => undefined);
 
-  showQuestion({ mode, category, questions, index: 0, answers: [] });
+  showQuestion({ mode, difficulty, category, questions, index: 0, answers: [] });
 }
 
 // ---------- Pregunta ----------
@@ -384,7 +420,11 @@ function showResults(game: Game): void {
       { class: "panel center" },
       h("h2", {}, message),
       h("p", { class: "big" }, `${formatPoints(score)} / ${total}`),
-      h("p", { class: "muted" }, `${game.category.emoji} ${game.category.name} · ${game.mode === "alternativas" ? "Alternativas" : "Texto libre"}`),
+      h("p", { class: "muted" }, `${game.category.emoji} ${game.category.name} · ${
+          game.mode === "alternativas"
+            ? `Alternativas (${DIFFICULTIES.find((d) => d.value === game.difficulty)!.label.toLowerCase()})`
+            : "Texto libre"
+        }`),
       h(
         "div",
         { class: "actions" },

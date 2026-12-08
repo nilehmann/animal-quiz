@@ -1,4 +1,5 @@
 import type { Animal } from "./animals";
+import { taxonOf } from "./taxonomy";
 
 export type Mode = "alternativas" | "texto";
 
@@ -74,18 +75,110 @@ export function checkAnswer(input: string, names: string[]): MatchResult {
   return best ? { kind: "close", matched: best.name } : { kind: "wrong" };
 }
 
-/** Elige alternativas incorrectas, preferentemente de la misma categoría y sin nombres repetidos. */
-export function pickDistractors(answer: Animal, pool: Animal[], fallbackPool: Animal[], count: number): Animal[] {
-  const used = new Set([normalize(answer.name)]);
-  const out: Animal[] = [];
-  for (const candidate of [...shuffle(pool), ...shuffle(fallbackPool)]) {
-    if (out.length >= count) break;
-    const key = normalize(candidate.name);
-    if (candidate.scientific === answer.scientific || used.has(key)) continue;
-    used.add(key);
-    out.push(candidate);
+export type Difficulty = "facil" | "normal" | "dificil";
+
+/**
+ * Parecido entre dos animales: grupo visual, familia, orden, clase y género.
+ * Mientras más alto, más fácil confundirlos.
+ */
+export function similarity(a: Animal, b: Animal): number {
+  const ta = taxonOf(a.scientific);
+  const tb = taxonOf(b.scientific);
+  if (!ta || !tb) return 0;
+  const [clsA, orderA, familyA, lookA] = ta;
+  const [clsB, orderB, familyB, lookB] = tb;
+  let score = 0;
+  if (lookA === lookB) score += 5;
+  if (familyA === familyB) score += 3;
+  if (orderA === orderB) score += 2;
+  if (clsA === clsB) score += 1;
+  if (a.scientific.split(" ")[0] === b.scientific.split(" ")[0]) score += 1;
+  return score;
+}
+
+/** Si un nombre de uno es el nombre principal del otro, la pregunta sería ambigua. */
+function ambiguous(a: Animal, b: Animal): boolean {
+  const namesA = new Set(acceptedNames(a).map(normalize));
+  const namesB = new Set(acceptedNames(b).map(normalize));
+  return namesA.has(normalize(b.name)) || namesB.has(normalize(a.name));
+}
+
+/** Toma `count` elementos al azar, con probabilidad proporcional a su peso. */
+function weightedSample<T>(items: { item: T; weight: number }[], count: number): T[] {
+  const pool = [...items];
+  const out: T[] = [];
+  while (out.length < count && pool.length > 0) {
+    const total = pool.reduce((sum, p) => sum + p.weight, 0);
+    let r = Math.random() * total;
+    let i = 0;
+    for (; i < pool.length - 1; i++) {
+      r -= pool[i]!.weight;
+      if (r <= 0) break;
+    }
+    out.push(pool[i]!.item);
+    pool.splice(i, 1);
   }
   return out;
+}
+
+/**
+ * Elige alternativas incorrectas.
+ * - facil: al azar dentro de la categoría.
+ * - normal: al azar, pero favoreciendo animales parecidos (de cualquier categoría).
+ * - dificil: los más parecidos (mismo grupo visual o familia), con algo de variación.
+ */
+export function pickDistractors(
+  answer: Animal,
+  categoryPool: Animal[],
+  allAnimals: Animal[],
+  count: number,
+  difficulty: Difficulty = "normal",
+): Animal[] {
+  const inCategory = new Set(categoryPool.map((a) => a.scientific));
+  const seen = new Set<string>([normalize(answer.name)]);
+  const candidates: { animal: Animal; score: number; sameClass: boolean }[] = [];
+  const source = difficulty === "facil" ? categoryPool : allAnimals;
+  for (const animal of shuffle(source)) {
+    const key = normalize(animal.name);
+    if (animal.scientific === answer.scientific || seen.has(key) || ambiguous(answer, animal)) continue;
+    seen.add(key);
+    // Un pequeño bono a los de la misma categoría: la región no delata la respuesta.
+    const sim = similarity(answer, animal);
+    candidates.push({ animal, score: sim + (inCategory.has(animal.scientific) ? 1 : 0), sameClass: sim >= 1 });
+  }
+
+  let picked: Animal[];
+  if (difficulty === "facil") {
+    picked = candidates.slice(0, count).map((c) => c.animal);
+  } else if (difficulty === "normal") {
+    // Una muy parecida y el resto de la misma clase (ave con ave, mamífero con mamífero…).
+    const sorted = [...candidates].sort((x, y) => y.score - x.score);
+    const closeOnes = sorted.filter((c) => c.score >= (sorted[0]?.score ?? 0) - 1);
+    const first = closeOnes[Math.floor(Math.random() * closeOnes.length)];
+    const rest = candidates.filter((c) => c !== first && c.sameClass);
+    picked = [
+      ...(first ? [first.animal] : []),
+      ...weightedSample(
+        rest.map((c) => ({ item: c.animal, weight: 1.5 ** c.score })),
+        count - (first ? 1 : 0),
+      ),
+    ];
+  } else {
+    picked = candidates
+      .map((c) => ({ animal: c.animal, key: c.score + Math.random() * 2 }))
+      .sort((x, y) => y.key - x.key)
+      .slice(0, count)
+      .map((c) => c.animal);
+  }
+
+  // Si faltan (categoría muy pequeña), se completa con cualquiera.
+  for (const animal of shuffle(allAnimals)) {
+    if (picked.length >= count) break;
+    if (animal.scientific === answer.scientific || picked.includes(animal) || ambiguous(answer, animal)) continue;
+    if (picked.some((p) => normalize(p.name) === normalize(animal.name))) continue;
+    picked.push(animal);
+  }
+  return picked;
 }
 
 export function hintFor(name: string): string {

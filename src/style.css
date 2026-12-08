@@ -136,6 +136,31 @@ button:disabled {
   background: color-mix(in srgb, var(--accent) 12%, var(--card));
 }
 
+.difficulty {
+  margin-top: 12px;
+}
+
+.difficulty[hidden] {
+  display: none;
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.segmented button[aria-pressed="true"] {
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--card));
+  font-weight: 600;
+}
+
+.difficulty-text {
+  margin: 6px 0 0;
+}
+
 .categories {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

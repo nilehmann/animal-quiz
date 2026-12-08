@@ -2,7 +2,7 @@
 
 Juego web para adivinar animales a partir de fotos reales.
 
-- **Dos modos:** *Alternativas* (4 opciones; teclas 1–4) y *Texto libre* (escribes el nombre; tolera tildes, artículos y pequeños errores de ortografía, con pista opcional que vale medio punto).
+- **Dos modos:** *Alternativas* (4 opciones; teclas 1–4; dificultad fácil, normal o difícil) y *Texto libre* (escribes el nombre; tolera tildes, artículos y pequeños errores de ortografía, con pista opcional que vale medio punto).
 - **Categorías:** Chile autóctono, Sudamérica, África, Asia y Oceanía, Bosques y hielos del norte, Océanos, Aves del mundo, Reptiles y anfibios, Granja y mascotas, y Todas.
 - **Fotos:** se descargan en el navegador desde la [API de iNaturalist](https://api.inaturalist.org/v1/docs/) (gratis, sin clave). Si una especie no tiene foto, se usa el resumen de Wikipedia. Cada foto muestra su autor y licencia.
 
@@ -17,9 +17,19 @@ npm run build     # verifica tipos y genera dist/
 npm run preview   # sirve dist/
 ```
 
+## Alternativas incorrectas
+
+Se eligen según qué tan parecido es cada animal al correcto (`src/quiz.ts`, `similarity`): mismo grupo visual (+5), misma familia (+3), mismo orden (+2), misma clase (+1), mismo género (+1), y +1 si es de la misma categoría. Los datos están en `src/taxonomy.ts`; el *grupo visual* junta animales que se confunden aunque no sean parientes (coipo, castor y nutrias; pingüinos y frailecillo).
+
+- **Fácil:** al azar dentro de la categoría.
+- **Normal:** una muy parecida y las demás de la misma clase.
+- **Difícil:** las más parecidas.
+
+Nunca se ofrece una alternativa cuyo nombre también sea válido para el animal correcto.
+
 ## Agregar animales
 
-Edita `src/animals.ts`. Cada animal necesita su nombre en español, su nombre científico (para buscar la foto) y, opcionalmente, otros nombres aceptados en `aliases`.
+Edita `src/animals.ts`. Cada animal necesita su nombre en español, su nombre científico (para buscar la foto) y, opcionalmente, otros nombres aceptados en `aliases`. Si el género es nuevo, agrégalo en `src/taxonomy.ts`.
 
 ## Publicación
 
