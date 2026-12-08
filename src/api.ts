@@ -4,9 +4,11 @@
  * se intenta con el resumen de Wikipedia como respaldo.
  */
 import type { Animal } from "./animals";
+import { INAT_IDS } from "./inat-ids";
 
 const INAT = "https://api.inaturalist.org/v1";
-const CACHE_KEY = "animal-quiz:taxon-ids:v1";
+// v2: la v1 podía guardar otra especie del mismo género (Bubo virginianus para Bubo bubo).
+const CACHE_KEY = "animal-quiz:taxon-ids:v2";
 const PHOTOS_PER_TAXON = 6;
 
 export interface AnimalPhoto {
@@ -64,21 +66,22 @@ async function getJson<T>(url: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Solo la especie exacta (o un sinónimo de ella): nunca otra especie del mismo género. */
 function pickTaxon(results: InatTaxon[], scientific: string): InatTaxon | undefined {
   const target = scientific.toLowerCase();
-  return (
-    results.find((t) => t.name.toLowerCase() === target) ??
-    results.find((t) => t.matched_term?.toLowerCase() === target) ??
-    results.find((t) => t.name.toLowerCase().startsWith(target.split(" ")[0] + " "))
-  );
+  const usable = results.filter((t) => t.rank === "species" || t.rank === "subspecies");
+  return usable.find((t) => t.name.toLowerCase() === target) ?? usable.find((t) => t.matched_term?.toLowerCase() === target);
 }
 
 async function resolveTaxonId(animal: Animal, cache: IdCache): Promise<number | undefined> {
+  const known = INAT_IDS[animal.scientific];
+  if (known !== undefined) return known;
   const key = animal.scientific.toLowerCase();
   const cached = cache[key];
   if (cached !== undefined) return cached;
+  // autocomplete pone primero la coincidencia exacta (taxa?q= no encuentra, p. ej., Gulo gulo ni Mola mola).
   const params = new URLSearchParams({ q: animal.scientific, per_page: "10", locale: "es" });
-  const data = await getJson<InatResponse>(`${INAT}/taxa?${params}`);
+  const data = await getJson<InatResponse>(`${INAT}/taxa/autocomplete?${params}`);
   const taxon = pickTaxon(data.results, animal.scientific);
   if (!taxon) return undefined;
   cache[key] = taxon.id;

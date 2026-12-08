@@ -46,7 +46,7 @@ Nunca se muestran juntos dos animales que harían la pregunta ambigua: si un nom
 
 ## Agregar animales
 
-Edita `src/animals.ts`. Cada animal necesita su nombre en español, su nombre científico (para buscar la foto) y, opcionalmente, otros nombres en `aliases` (sirven para no mostrar juntas alternativas ambiguas). Si el género es nuevo, agrégalo en `src/taxonomy.ts`. La forma más fácil de sumar animales es agregarlos a un grupo de `src/lookalikes.ts`: así aparecen como pregunta y como alternativa de los animales parecidos.
+Edita `src/animals.ts`. Cada animal necesita su nombre en español, su nombre científico (para buscar la foto) y, opcionalmente, otros nombres en `aliases` (sirven para no mostrar juntas alternativas ambiguas). Si el género es nuevo, agrégalo en `src/taxonomy.ts`. Para que el juego encuentre la foto correcta, agrega el número de la especie en iNaturalist a `src/inat-ids.ts` (es el número de la dirección `inaturalist.org/taxa/<número>`). Si falta, el juego busca la especie por nombre científico y solo acepta esa especie exacta o un sinónimo, nunca otra del mismo género. La forma más fácil de sumar animales es agregarlos a un grupo de `src/lookalikes.ts`: así aparecen como pregunta y como alternativa de los animales parecidos.
 
 ## Publicación
 
