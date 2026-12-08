@@ -1,5 +1,6 @@
-import type { Animal } from "./animals";
+import type { Animal, Category } from "./animals";
 import { lookalikes } from "./lookalikes";
+import { allowedRegions, cueRegions, intersects, regionsOf } from "./regions";
 import { taxonOf } from "./taxonomy";
 
 export type Mode = "alternativas" | "texto";
@@ -133,6 +134,8 @@ interface Candidate {
   score: number;
   sameClass: boolean;
   sameLook: boolean;
+  /** Vive en la región de la categoría (o la categoría no es geográfica). */
+  local: boolean;
 }
 
 function byScoreWithJitter(candidates: Candidate[], jitter: number): Candidate[] {
@@ -142,22 +145,32 @@ function byScoreWithJitter(candidates: Candidate[], jitter: number): Candidate[]
     .map((x) => x.c);
 }
 
+/** Primera palabra del nombre: «zorro» en «Zorro culpeo». */
+function headWord(name: string): string {
+  return normalize(name).split(" ")[0] ?? "";
+}
+
 /**
  * Elige alternativas incorrectas.
  * - facil: una muy parecida y el resto de la misma clase (ave con ave, mamífero con mamífero…).
  * - normal: todas del mismo grupo visual (felinos con felinos, ciervos con ciervos…),
  *   incluyendo especies parecidas que no tienen pregunta propia.
  * - dificil: las más cercanas: mismo género o familia primero.
+ *
+ * En las categorías geográficas se prefieren animales de esa región y nunca se muestra uno cuyo
+ * nombre delate otra región («Oso tibetano» en Chile, «Pingüino del Cabo» en Asia).
  */
 export function pickDistractors(
   answer: Animal,
-  categoryPool: Animal[],
+  category: Pick<Category, "id" | "animals">,
   allAnimals: Animal[],
   count: number,
   difficulty: Difficulty = "normal",
 ): Animal[] {
-  const inCategory = new Set(categoryPool.map((a) => a.scientific));
+  const inCategory = new Set(category.animals.map((a) => a.scientific));
+  const allowed = allowedRegions(category.id);
   const answerLook = taxonOf(answer.scientific)?.[3];
+  const answerHead = headWord(answer.name);
   const source = difficulty === "facil" ? allAnimals : [...allAnimals, ...lookalikes];
   const seenNames = new Set<string>([normalize(answer.name)]);
   const seenSci = new Set<string>([answer.scientific]);
@@ -165,15 +178,23 @@ export function pickDistractors(
   for (const animal of shuffle(source)) {
     const key = normalize(animal.name);
     if (seenSci.has(animal.scientific) || seenNames.has(key) || ambiguous(answer, animal)) continue;
+    const cue = cueRegions(animal.name);
+    if (allowed && cue && !intersects(cue, allowed)) continue;
     seenNames.add(key);
     seenSci.add(animal.scientific);
+    const local = !allowed || intersects(regionsOf(animal), allowed);
     const sim = similarity(answer, animal);
+    let score = sim;
+    if (inCategory.has(animal.scientific)) score += 1;
+    if (allowed && local) score += 3;
+    // Mismo sustantivo inicial (Zorro culpeo / Zorro chilla): el nombre no ayuda a descartar.
+    if (sim >= 5 && answerHead.length > 2 && headWord(animal.name) === answerHead) score += 2;
     candidates.push({
       animal,
-      // Un pequeño bono a los de la misma categoría: así la región no delata la respuesta.
-      score: sim + (inCategory.has(animal.scientific) ? 1 : 0),
+      score,
       sameClass: sim >= 1,
       sameLook: answerLook !== undefined && taxonOf(animal.scientific)?.[3] === answerLook,
+      local,
     });
   }
 
@@ -182,7 +203,7 @@ export function pickDistractors(
     const sorted = byScoreWithJitter(candidates, 0);
     const closeOnes = sorted.filter((c) => c.score >= (sorted[0]?.score ?? 0) - 1);
     const first = closeOnes[Math.floor(Math.random() * closeOnes.length)];
-    const rest = candidates.filter((c) => c !== first && c.sameClass);
+    const rest = candidates.filter((c) => c !== first && c.sameClass && c.local);
     picked = [
       ...(first ? [first] : []),
       ...weightedSample(
@@ -190,14 +211,30 @@ export function pickDistractors(
         count - (first ? 1 : 0),
       ),
     ];
-  } else if (difficulty === "normal") {
-    const sameLook = candidates.filter((c) => c.sameLook);
-    picked = weightedSample(
-      sameLook.map((c) => ({ item: c, weight: 1.6 ** c.score })),
-      count,
-    );
   } else {
-    picked = byScoreWithJitter(candidates, 1).slice(0, count);
+    // 1) Mismo grupo visual y de la región.
+    // 2) Parientes de la región (misma familia): en Chile, el puma va con la güiña antes que con el león.
+    // 3) Mismo grupo visual de otras regiones (sin nombres que delaten su origen).
+    // Normal elige al azar dentro de cada nivel (favoreciendo a los más parecidos); difícil, los más parecidos.
+    const answerFamily = taxonOf(answer.scientific)?.[2];
+    const tiers = [
+      (c: Candidate): boolean => c.sameLook && c.local,
+      (c: Candidate): boolean => c.local && taxonOf(c.animal.scientific)?.[2] === answerFamily,
+      (c: Candidate): boolean => c.sameLook,
+    ];
+    picked = [];
+    for (const inTier of tiers) {
+      const pool = candidates.filter((c) => !picked.includes(c) && inTier(c));
+      const need = count - picked.length;
+      picked.push(
+        ...(difficulty === "normal"
+          ? weightedSample(
+              pool.map((c) => ({ item: c, weight: 1.6 ** c.score })),
+              need,
+            )
+          : byScoreWithJitter(pool, 1).slice(0, need)),
+      );
+    }
   }
 
   // Las alternativas tampoco pueden ser ambiguas entre sí (Leopardo y Leopardo de Amur).

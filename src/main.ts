@@ -260,7 +260,7 @@ async function startGame(mode: Mode, category: Category): Promise<void> {
   const questions: Question[] = chosen.map((animal) => ({
     animal,
     photo: photos.get(animal)!,
-    options: shuffle([animal, ...pickDistractors(animal, category.animals, allAnimals, OPTIONS - 1, difficulty)]),
+    options: shuffle([animal, ...pickDistractors(animal, category, allAnimals, OPTIONS - 1, difficulty)]),
   }));
 
   // Espera solo la primera foto; el resto se descarga en segundo plano.
