@@ -3,7 +3,9 @@
 Juego web para adivinar animales a partir de fotos reales.
 
 - **Dos modos:** *Alternativas* (4 opciones; teclas 1–4; dificultad fácil, normal o difícil) y *Texto libre* (escribes el nombre; tolera tildes, artículos y pequeños errores de ortografía, con pista opcional que vale medio punto).
-- **Categorías:** Chile autóctono, Sudamérica, África, Asia y Oceanía, Bosques y hielos del norte, Océanos, Aves del mundo, Reptiles y anfibios, Granja y mascotas, y Todas.
+- **Categorías por región:** Chile autóctono, Sudamérica, África, Asia y Oceanía, Bosques y hielos del norte, y Océanos.
+- **Categorías por tipo de animal:** Mamíferos, Aves, Reptiles, Anfibios, Peces, Insectos e invertebrados, Granja y mascotas, y Todas (unos 770 animales).
+- **Sin repeticiones:** el juego recuerda en el navegador los animales que ya salieron y pregunta primero los que no has visto; solo vuelve a uno cuando ya pasaste por toda la categoría.
 - **Fotos:** se descargan en el navegador desde la [API de iNaturalist](https://api.inaturalist.org/v1/docs/) (gratis, sin clave). Si una especie no tiene foto, se usa el resumen de Wikipedia. Cada foto muestra su autor y licencia.
 
 ## Desarrollo
@@ -23,7 +25,7 @@ Se eligen según qué tan parecido es cada animal al correcto (`src/quiz.ts`, `s
 
 La clasificación está en `src/taxonomy.ts`. El *grupo visual* junta animales que se confunden a simple vista aunque no sean parientes (coipo, castor y nutrias; pingüinos y frailecillo) y separa los que, aun siendo parientes, se distinguen de inmediato: felinos grandes y pequeños, ballenas y delfines, koalas y canguros, tucanes y pájaros pequeños, medusas, pulpos y estrellas de mar, etc. Cada grupo fino tiene un *grupo amplio* (elefante → paquidermo, delfín → cetáceo) que sirve de respaldo.
 
-Como algunos grupos tienen pocos animales en el juego, `src/lookalikes.ts` agrega unas 500 especies parecidas que **solo aparecen como alternativas** (por ejemplo, Taruca, Muntíaco y Chital para los ciervos), cada una con las regiones donde vive (`src/regions.ts`).
+Además de los animales elegidos a mano en `src/animals.ts`, `src/lookalikes.ts` tiene unas 580 especies agrupadas por parecido (por ejemplo, Taruca, Muntíaco y Chital para los ciervos), cada una con las regiones donde vive. Estas especies también se preguntan: entran a la categoría de su región (salvo si su nombre delata otra región) y a la de su tipo de animal. Las categorías por tipo se arman solas según la clase de cada especie (`src/taxonomy.ts`).
 
 Las alternativas se buscan en este orden (en las categorías no geográficas, todas las especies cuentan como «de la región»):
 
@@ -43,7 +45,7 @@ Nunca se muestran juntos dos animales que harían la pregunta ambigua: si un nom
 
 ## Agregar animales
 
-Edita `src/animals.ts`. Cada animal necesita su nombre en español, su nombre científico (para buscar la foto) y, opcionalmente, otros nombres aceptados en `aliases`. Si el género es nuevo, agrégalo en `src/taxonomy.ts`. Para sumar alternativas parecidas, agrégalas en `src/lookalikes.ts`.
+Edita `src/animals.ts`. Cada animal necesita su nombre en español, su nombre científico (para buscar la foto) y, opcionalmente, otros nombres aceptados en `aliases`. Si el género es nuevo, agrégalo en `src/taxonomy.ts`. La forma más fácil de sumar animales es agregarlos a un grupo de `src/lookalikes.ts`: así aparecen como pregunta y como alternativa de los animales parecidos.
 
 ## Publicación
 

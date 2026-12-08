@@ -1,3 +1,7 @@
+import { cueRegions, type Region } from "./cues";
+import { lookalikeRegionCodes, lookalikes } from "./lookalikes";
+import { taxonOf } from "./taxonomy";
+
 export interface Animal {
   /** Nombre que se muestra como respuesta correcta. */
   name: string;
@@ -10,6 +14,8 @@ export interface Animal {
 export interface Category {
   id: string;
   name: string;
+  /** Sección de la pantalla de inicio: por región o por tipo de animal. */
+  group: "region" | "tipo";
   emoji: string;
   description: string;
   animals: Animal[];
@@ -229,17 +235,34 @@ const farm: Animal[] = [
   { name: "Hámster", scientific: "Mesocricetus auratus", aliases: ["hamster", "hámster dorado"] },
 ];
 
-const base: Category[] = [
-  { id: "chile", name: "Chile autóctono", emoji: "🇨🇱", description: "Fauna nativa de Chile, de Arica a Magallanes", animals: chile },
-  { id: "sudamerica", name: "Sudamérica", emoji: "🌎", description: "Amazonía, Andes, Pampa y Galápagos", animals: southAmerica },
-  { id: "africa", name: "África", emoji: "🦁", description: "Sabana, selva y Madagascar", animals: africa },
-  { id: "asia-oceania", name: "Asia y Oceanía", emoji: "🐼", description: "De los Himalayas a Australia", animals: asiaOceania },
-  { id: "norte", name: "Bosques y hielos del norte", emoji: "🐻", description: "Norteamérica, Europa y el Ártico", animals: north },
-  { id: "oceano", name: "Océanos", emoji: "🐋", description: "Ballenas, tiburones y más", animals: ocean },
-  { id: "aves", name: "Aves del mundo", emoji: "🦉", description: "Rapaces, aves marinas y exóticas", animals: birds },
-  { id: "reptiles", name: "Reptiles y anfibios", emoji: "🦎", description: "Escamas, caparazones y piel húmeda", animals: reptiles },
-  { id: "granja", name: "Granja y mascotas", emoji: "🐄", description: "Animales domésticos", animals: farm },
-];
+/** Los animales de cada grupo visual del mar: van a la categoría Océanos aunque vengan de las especies parecidas. */
+const MARINE_LOOKS = new Set([
+  "cetaceo",
+  "delfin",
+  "pinnipedo",
+  "tiburon",
+  "raya",
+  "cefalopodo",
+  "medusa",
+  "equinodermo",
+  "pez-arrecife",
+  "pez-globo",
+  "caballito",
+  "picudo",
+  "tortuga-marina",
+  "crustaceo",
+]);
+
+/**
+ * Especies parecidas que no se preguntan: subespecies o variantes que en foto no se distinguen
+ * de un animal del juego (Leopardo de Amur y Leopardo).
+ */
+const NOT_ASKED = new Set(
+  [
+    "Panthera pardus orientalis",
+    "Panthera tigris sumatrae",
+  ].map((s) => s.toLowerCase()),
+);
 
 function uniqueByScientific(animals: Animal[]): Animal[] {
   const seen = new Set<string>();
@@ -251,13 +274,57 @@ function uniqueByScientific(animals: Animal[]): Animal[] {
   });
 }
 
+const handPicked = uniqueByScientific([...chile, ...southAmerica, ...africa, ...asiaOceania, ...north, ...ocean, ...birds, ...reptiles, ...farm]);
+const handPickedSci = new Set(handPicked.map((a) => a.scientific.toLowerCase()));
+const handPickedNames = new Set(handPicked.map((a) => a.name.toLowerCase()));
+
+/** Especies parecidas que también se preguntan (todas menos las repetidas o indistinguibles). */
+const extra = lookalikes.filter((a) => {
+  const sci = a.scientific.toLowerCase();
+  return !handPickedSci.has(sci) && !handPickedNames.has(a.name.toLowerCase()) && !NOT_ASKED.has(sci) && sci.split(" ").length === 2;
+});
+
+/** Especies parecidas de una región, sin las que tienen un nombre de otra región («Lince boreal» en Asia). */
+function extraIn(code: string, region: Region): Animal[] {
+  return extra.filter((a) => {
+    const cue = cueRegions(a.name);
+    return (lookalikeRegionCodes[a.scientific] ?? "").split(/\s+/).includes(code) && (!cue || cue.has(region));
+  });
+}
+
+const everyAnimal = uniqueByScientific([...handPicked, ...extra]);
+
+const classOf = (a: Animal): string => taxonOf(a.scientific)?.[0] ?? "";
+const byClass = (...classes: string[]) => everyAnimal.filter((a) => classes.includes(classOf(a)));
+const VERTEBRATES = ["Mammalia", "Aves", "Reptilia", "Amphibia", "Actinopterygii", "Chondrichthyes", "Sarcopterygii"];
+
 export const categories: Category[] = [
-  ...base,
+  { id: "chile", group: "region", name: "Chile autóctono", emoji: "🇨🇱", description: "Fauna nativa de Chile, de Arica a Magallanes", animals: uniqueByScientific([...chile, ...extraIn("cl", "chile")]) },
+  { id: "sudamerica", group: "region", name: "Sudamérica", emoji: "🌎", description: "Amazonía, Andes, Pampa y Galápagos", animals: uniqueByScientific([...southAmerica, ...extraIn("sa", "sudamerica")]) },
+  { id: "africa", group: "region", name: "África", emoji: "🦁", description: "Sabana, selva y Madagascar", animals: uniqueByScientific([...africa, ...extraIn("af", "africa")]) },
+  { id: "asia-oceania", group: "region", name: "Asia y Oceanía", emoji: "🐼", description: "De los Himalayas a Australia", animals: uniqueByScientific([...asiaOceania, ...extraIn("as", "asia-oceania")]) },
+  { id: "norte", group: "region", name: "Bosques y hielos del norte", emoji: "🐻", description: "Norteamérica, Europa y el Ártico", animals: uniqueByScientific([...north, ...extraIn("no", "norte")]) },
   {
-    id: "todas",
-    name: "Todas las categorías",
-    emoji: "🌍",
-    description: "Una mezcla de todo",
-    animals: uniqueByScientific(base.flatMap((c) => c.animals)),
+    id: "oceano",
+    group: "region",
+    name: "Océanos",
+    emoji: "🐋",
+    description: "Ballenas, tiburones, peces de arrecife y más",
+    animals: uniqueByScientific([...ocean, ...extra.filter((a) => MARINE_LOOKS.has(taxonOf(a.scientific)?.[3] ?? ""))]),
   },
+  { id: "mamiferos", group: "tipo", name: "Mamíferos", emoji: "🐘", description: "Felinos, osos, monos, ciervos y más", animals: byClass("Mammalia") },
+  { id: "aves", group: "tipo", name: "Aves", emoji: "🦉", description: "Rapaces, loros, pingüinos y pájaros", animals: byClass("Aves") },
+  { id: "reptiles", group: "tipo", name: "Reptiles", emoji: "🐊", description: "Lagartos, serpientes, tortugas y cocodrilos", animals: byClass("Reptilia") },
+  { id: "anfibios", group: "tipo", name: "Anfibios", emoji: "🐸", description: "Ranas, sapos y salamandras", animals: byClass("Amphibia") },
+  { id: "peces", group: "tipo", name: "Peces", emoji: "🐟", description: "De arrecife, de río, tiburones y rayas", animals: byClass("Actinopterygii", "Chondrichthyes", "Sarcopterygii") },
+  {
+    id: "invertebrados",
+    group: "tipo",
+    name: "Insectos e invertebrados",
+    emoji: "🦋",
+    description: "Mariposas, escarabajos, arañas, pulpos y medusas",
+    animals: everyAnimal.filter((a) => classOf(a) !== "" && !VERTEBRATES.includes(classOf(a))),
+  },
+  { id: "granja", group: "tipo", name: "Granja y mascotas", emoji: "🐄", description: "Animales domésticos", animals: farm },
+  { id: "todas", group: "tipo", name: "Todas las categorías", emoji: "🌍", description: "Una mezcla de todo", animals: everyAnimal },
 ];

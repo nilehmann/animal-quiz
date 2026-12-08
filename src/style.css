@@ -450,3 +450,10 @@ footer {
   border-radius: 8px;
   flex-shrink: 0;
 }
+
+.group-title {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--muted, inherit);
+}

@@ -366,6 +366,14 @@ const LOOK_PARENT: Record<string, string> = {
   cefalopodo: "invertebrado",
   medusa: "invertebrado",
   equinodermo: "invertebrado",
+  crustaceo: "invertebrado",
+  caracol: "invertebrado",
+  mariposa: "insecto",
+  escarabajo: "insecto",
+  abeja: "insecto",
+  libelula: "insecto",
+  mantis: "insecto",
+  arana: "insecto",
 };
 
 export function lookParent(look: string): string {
