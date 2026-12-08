@@ -1,7 +1,10 @@
 import "./style.css";
 import { categories, type Animal, type Category } from "./animals";
 import { fetchPhotos, preloadImage, type AnimalPhoto } from "./api";
+import { icon } from "./icons";
 import { pickDistractors, shuffle, type Difficulty } from "./quiz";
+import { regionsOf, type Region } from "./regions";
+import { taxonOf } from "./taxonomy";
 
 const OPTIONS = 4;
 const DIFFICULTY_KEY = "animal-quiz:difficulty";
@@ -67,6 +70,8 @@ function setKeyHandler(handler: ((e: KeyboardEvent) => void) | undefined): void 
 
 function render(...nodes: Node[]): void {
   setKeyHandler(undefined);
+  document.body.classList.remove("sheet-open");
+  app.style.paddingBottom = "";
   app.replaceChildren(...nodes);
   window.scrollTo({ top: 0 });
 }
@@ -157,7 +162,7 @@ function showHome(): void {
     h(
       "button",
       { class: "category", type: "button", onclick: () => void startGame(cat) },
-      h("span", { class: "emoji", "aria-hidden": "true" }, cat.emoji),
+      h("span", { class: "category-icon", "data-group": cat.group }, icon(cat.icon)),
       h("strong", {}, cat.name),
       h("span", { class: "muted" }, cat.description),
       h("span", { class: "count" }, `${cat.animals.length} animales`),
@@ -205,7 +210,8 @@ function showError(message: string, retry: () => void): void {
     h(
       "div",
       { class: "panel center" },
-      h("h2", {}, "😿 Algo salió mal"),
+      h("span", { class: "result-icon bad" }, icon("alert")),
+      h("h2", {}, "Algo salió mal"),
       h("p", {}, message),
       h(
         "div",
@@ -257,6 +263,48 @@ async function startGame(category: Category): Promise<void> {
 
 // ---------- Pregunta ----------
 
+const CLASS_LABEL: Record<string, string> = {
+  Mammalia: "Mamífero",
+  Aves: "Ave",
+  Reptilia: "Reptil",
+  Amphibia: "Anfibio",
+  Actinopterygii: "Pez",
+  Chondrichthyes: "Pez cartilaginoso",
+  Sarcopterygii: "Pez",
+  Insecta: "Insecto",
+  Arachnida: "Arácnido",
+  Malacostraca: "Crustáceo",
+  Gastropoda: "Molusco",
+  Cephalopoda: "Molusco cefalópodo",
+  Asteroidea: "Equinodermo",
+  Ophiuroidea: "Equinodermo",
+  Echinoidea: "Equinodermo",
+  Scyphozoa: "Medusa",
+  Hydrozoa: "Hidrozoo",
+  Cubozoa: "Medusa",
+};
+
+const REGION_LABEL: Record<Region, string> = {
+  chile: "Chile",
+  sudamerica: "Sudamérica",
+  africa: "África",
+  "asia-oceania": "Asia/Oceanía",
+  norte: "Norteamérica/Europa",
+};
+
+/** «Ave · Vive en Chile y Sudamérica»: un dato breve para aprender algo con cada respuesta. */
+function animalFact(animal: Animal): string {
+  const cls = CLASS_LABEL[taxonOf(animal.scientific)?.[0] ?? ""];
+  const regions = [...regionsOf(animal)].map((r) => REGION_LABEL[r]);
+  const where =
+    regions.length === 0
+      ? ""
+      : regions.length >= 5
+        ? "Vive en casi todo el mundo"
+        : `Vive en ${regions.length === 1 ? regions[0] : `${regions.slice(0, -1).join(", ")} y ${regions.at(-1)}`}`;
+  return [cls, where].filter(Boolean).join(" · ");
+}
+
 function photoFigure(photo: AnimalPhoto): HTMLElement {
   const img = h("img", { src: photo.url, alt: "Foto del animal a adivinar", class: "photo" });
   img.addEventListener("error", () => {
@@ -275,82 +323,110 @@ function photoFigure(photo: AnimalPhoto): HTMLElement {
   );
 }
 
+/** Barra de progreso con un segmento por pregunta: verde si acertó, rojo si falló. */
+function progressBar(game: Game): HTMLElement {
+  const bar = h("div", {
+    class: "progress",
+    role: "progressbar",
+    "aria-label": "Progreso",
+    "aria-valuemin": "0",
+    "aria-valuemax": String(game.questions.length),
+    "aria-valuenow": String(game.answers.length),
+  });
+  game.questions.forEach((_, i) => {
+    const answer = game.answers[i];
+    const state = answer ? (answer.correct ? "ok" : "bad") : i === game.index ? "current" : "";
+    bar.append(h("span", { class: `segment ${state}` }));
+  });
+  return bar;
+}
+
 function showQuestion(game: Game): void {
   const question = game.questions[game.index]!;
   const score = game.answers.filter((a) => a.correct).length;
 
+  const progress = progressBar(game);
+  const scoreText = h("span", { class: "score", "aria-label": "Aciertos" }, icon("check"), String(score));
   const top = h(
     "div",
     { class: "topbar" },
-    h("button", { class: "link", type: "button", onclick: goHome }, "← Salir"),
-    h("span", { class: "muted" }, `${game.category.emoji} ${game.category.name}`),
-    h("span", { class: "score" }, `${score} pts`),
+    h("button", { class: "icon-button", type: "button", "aria-label": "Salir", title: "Salir", onclick: goHome }, icon("x")),
+    progress,
+    scoreText,
   );
 
-  const progress = h("div", { class: "progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(game.questions.length), "aria-valuenow": String(game.index) });
-  progress.style.setProperty("--value", String(game.index / game.questions.length));
-
   const feedback = h("div", { class: "feedback", "aria-live": "polite" });
-  const body = h("div", { class: "answer-area" });
 
-  const finish = (correct: boolean, given: string, title: string): void => {
-    game.answers.push({ question, correct, given });
+  const buttons = question.options.map((option, i) =>
+    h("button", { class: "option", type: "button" }, h("span", { class: "key", "aria-hidden": "true" }, String(i + 1)), h("span", { class: "label" }, option.name)),
+  );
+
+  const finish = (chosen: Animal): void => {
+    const correct = chosen === question.animal;
+    game.answers.push({ question, correct, given: chosen.name });
+    scoreText.lastChild!.textContent = String(score + (correct ? 1 : 0));
+    progress.replaceWith(progressBar(game));
+
     const isLast = game.index + 1 >= game.questions.length;
-    const next = h(
-      "button",
-      { class: "primary", type: "button" },
-      isLast ? "Ver resultados" : "Siguiente →",
-    );
+    const next = h("button", { class: "primary wide", type: "button" }, isLast ? "Ver resultados" : "Continuar", icon("arrow-right"));
     const goNext = (): void => {
       if (isLast) showResults(game);
       else showQuestion({ ...game, index: game.index + 1 });
     };
     next.addEventListener("click", goNext);
+
     const common = question.photo.commonName;
     const showCommon = common && common.toLowerCase() !== question.animal.name.toLowerCase();
+    const fact = animalFact(question.animal);
     feedback.className = `feedback ${correct ? "ok" : "bad"}`;
     feedback.replaceChildren(
-      h("p", { class: "verdict" }, title),
+      h("p", { class: "verdict" }, h("span", { class: "verdict-icon" }, icon(correct ? "check" : "x")), correct ? "¡Correcto!" : "Incorrecto"),
       h(
-        "p",
-        {},
-        "Es: ",
-        h("strong", {}, question.animal.name),
-        " ",
-        h("em", { class: "muted" }, `(${question.animal.scientific})`),
+        "div",
+        { class: "feedback-body" },
+        !correct ? h("p", {}, "Tu respuesta: ", h("span", { class: "strike" }, chosen.name)) : null,
+        h("p", {}, correct ? "" : "Era: ", h("strong", {}, question.animal.name), " ", h("em", { class: "muted" }, question.animal.scientific)),
+        fact ? h("p", { class: "muted small" }, fact) : null,
+        showCommon ? h("p", { class: "muted small" }, `En iNaturalist: ${common}`) : null,
       ),
+      next,
     );
-    if (showCommon) feedback.append(h("p", { class: "muted small" }, `En iNaturalist: ${common}`));
-    feedback.append(next);
-    next.focus();
+    document.body.classList.add("sheet-open");
+    next.focus({ preventScroll: true });
+    // En el celular la respuesta es una hoja fija al pie: se deja espacio de su alto y se desplaza
+    // la página para que las alternativas (y cuál era la correcta) queden visibles sobre ella.
+    if (getComputedStyle(feedback).position === "fixed") {
+      app.style.paddingBottom = `${feedback.offsetHeight + 12}px`;
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
     setKeyHandler((e) => {
-      if (e.key === "Enter") {
+      if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         goNext();
       }
     });
   };
 
-  const buttons = question.options.map((option, i) =>
-    h("button", { class: "option", type: "button", "data-key": String(i + 1) }, h("span", { class: "key" }, String(i + 1)), option.name),
-  );
   const choose = (i: number): void => {
     const option = question.options[i];
     if (!option || buttons.some((b) => b.disabled)) return;
-    const correct = option === question.animal;
     buttons.forEach((b, j) => {
       b.disabled = true;
-      if (question.options[j] === question.animal) b.classList.add("right");
-      else if (j === i) b.classList.add("wrong");
+      const isAnswer = question.options[j] === question.animal;
+      if (isAnswer) {
+        b.classList.add("right");
+        b.append(h("span", { class: "mark" }, icon("check")));
+      } else if (j === i) {
+        b.classList.add("wrong");
+        b.append(h("span", { class: "mark" }, icon("x")));
+      }
     });
-    finish(correct, option.name, correct ? "✅ ¡Correcto!" : "❌ No era ese");
+    finish(option);
   };
   buttons.forEach((b, i) => b.addEventListener("click", () => choose(i)));
-  body.append(h("div", { class: "options" }, ...buttons));
 
   render(
     top,
-    progress,
     h(
       "main",
       { class: "question" },
@@ -358,9 +434,8 @@ function showQuestion(game: Game): void {
       h(
         "div",
         { class: "side" },
-        h("p", { class: "muted" }, `Pregunta ${game.index + 1} de ${game.questions.length}`),
-        h("h2", {}, "¿Qué animal es?"),
-        body,
+        h("h2", {}, "¿Qué animal es?", h("span", { class: "muted counter" }, `${game.index + 1} / ${game.questions.length}`)),
+        h("div", { class: "options" }, ...buttons),
         feedback,
       ),
     ),
@@ -378,20 +453,23 @@ function showResults(game: Game): void {
   const total = game.questions.length;
   const score = game.answers.filter((a) => a.correct).length;
   const ratio = score / total;
-  const message =
-    ratio === 1 ? "🏆 ¡Perfecto! Eres un experto en fauna." : ratio >= 0.7 ? "🎉 ¡Muy bien!" : ratio >= 0.4 ? "👍 Nada mal, sigue practicando." : "🌱 ¡A seguir aprendiendo!";
+  const message = ratio === 1 ? "¡Perfecto! Eres un experto en fauna." : ratio >= 0.7 ? "¡Muy bien!" : ratio >= 0.4 ? "Nada mal, sigue practicando." : "¡A seguir aprendiendo!";
+  const difficulty = DIFFICULTIES.find((d) => d.value === game.difficulty)!.label.toLowerCase();
+
+  const ring = h("div", { class: "score-ring", role: "img", "aria-label": `${score} de ${total} correctas` }, h("strong", {}, String(score)), h("span", { class: "muted" }, `de ${total}`));
+  ring.style.setProperty("--ratio", String(ratio));
 
   render(
     h(
       "div",
       { class: "panel center" },
+      ring,
       h("h2", {}, message),
-      h("p", { class: "big" }, `${score} / ${total}`),
-      h("p", { class: "muted" }, `${game.category.emoji} ${game.category.name} · Dificultad ${DIFFICULTIES.find((d) => d.value === game.difficulty)!.label.toLowerCase()}`),
+      h("p", { class: "muted" }, `${game.category.name} · Dificultad ${difficulty}`),
       h(
         "div",
         { class: "actions" },
-        h("button", { class: "primary", type: "button", onclick: () => void startGame(game.category) }, "Jugar de nuevo"),
+        h("button", { class: "primary", type: "button", onclick: () => void startGame(game.category) }, icon("retry"), "Jugar de nuevo"),
         h("button", { type: "button", onclick: goHome }, "Cambiar categoría"),
       ),
     ),
@@ -406,10 +484,11 @@ function showResults(game: Game): void {
           h(
             "div",
             {},
-            h("strong", {}, `${a.correct ? "✅" : "❌"} ${a.question.animal.name}`),
+            h("strong", {}, a.question.animal.name),
             h("div", { class: "muted small" }, h("em", {}, a.question.animal.scientific)),
             !a.correct ? h("div", { class: "small" }, `Tu respuesta: ${a.given}`) : null,
           ),
+          h("span", { class: `summary-mark ${a.correct ? "ok" : "bad"}`, "aria-label": a.correct ? "Correcta" : "Incorrecta" }, icon(a.correct ? "check" : "x")),
         ),
       ),
     ),

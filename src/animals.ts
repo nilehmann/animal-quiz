@@ -1,3 +1,4 @@
+import type { IconName } from "./icons";
 import { cueRegions, type Region } from "./cues";
 import { lookalikeRegionCodes, lookalikes } from "./lookalikes";
 import { taxonOf } from "./taxonomy";
@@ -16,7 +17,8 @@ export interface Category {
   name: string;
   /** Sección de la pantalla de inicio: por región o por tipo de animal. */
   group: "region" | "tipo";
-  emoji: string;
+  /** Ícono de la tarjeta (ver src/icons.ts). */
+  icon: IconName;
   description: string;
   animals: Animal[];
 }
@@ -299,32 +301,32 @@ const byClass = (...classes: string[]) => everyAnimal.filter((a) => classes.incl
 const VERTEBRATES = ["Mammalia", "Aves", "Reptilia", "Amphibia", "Actinopterygii", "Chondrichthyes", "Sarcopterygii"];
 
 export const categories: Category[] = [
-  { id: "chile", group: "region", name: "Chile autóctono", emoji: "🇨🇱", description: "Fauna nativa de Chile, de Arica a Magallanes", animals: uniqueByScientific([...chile, ...extraIn("cl", "chile")]) },
-  { id: "sudamerica", group: "region", name: "Sudamérica", emoji: "🌎", description: "Amazonía, Andes, Pampa y Galápagos", animals: uniqueByScientific([...southAmerica, ...extraIn("sa", "sudamerica")]) },
-  { id: "africa", group: "region", name: "África", emoji: "🦁", description: "Sabana, selva y Madagascar", animals: uniqueByScientific([...africa, ...extraIn("af", "africa")]) },
-  { id: "asia-oceania", group: "region", name: "Asia y Oceanía", emoji: "🐼", description: "De los Himalayas a Australia", animals: uniqueByScientific([...asiaOceania, ...extraIn("as", "asia-oceania")]) },
-  { id: "norte", group: "region", name: "Bosques y hielos del norte", emoji: "🐻", description: "Norteamérica, Europa y el Ártico", animals: uniqueByScientific([...north, ...extraIn("no", "norte")]) },
+  { id: "chile", group: "region", name: "Chile autóctono", icon: "map-pin", description: "Fauna nativa de Chile, de Arica a Magallanes", animals: uniqueByScientific([...chile, ...extraIn("cl", "chile")]) },
+  { id: "sudamerica", group: "region", name: "Sudamérica", icon: "earth", description: "Amazonía, Andes, Pampa y Galápagos", animals: uniqueByScientific([...southAmerica, ...extraIn("sa", "sudamerica")]) },
+  { id: "africa", group: "region", name: "África", icon: "sun", description: "Sabana, selva y Madagascar", animals: uniqueByScientific([...africa, ...extraIn("af", "africa")]) },
+  { id: "asia-oceania", group: "region", name: "Asia y Oceanía", icon: "panda", description: "De los Himalayas a Australia", animals: uniqueByScientific([...asiaOceania, ...extraIn("as", "asia-oceania")]) },
+  { id: "norte", group: "region", name: "Bosques y hielos del norte", icon: "tree", description: "Norteamérica, Europa y el Ártico", animals: uniqueByScientific([...north, ...extraIn("no", "norte")]) },
   {
     id: "oceano",
     group: "region",
     name: "Océanos",
-    emoji: "🐋",
+    icon: "waves",
     description: "Ballenas, tiburones, peces de arrecife y más",
     animals: uniqueByScientific([...ocean, ...extra.filter((a) => MARINE_LOOKS.has(taxonOf(a.scientific)?.[3] ?? ""))]),
   },
-  { id: "mamiferos", group: "tipo", name: "Mamíferos", emoji: "🐘", description: "Felinos, osos, monos, ciervos y más", animals: byClass("Mammalia") },
-  { id: "aves", group: "tipo", name: "Aves", emoji: "🦉", description: "Rapaces, loros, pingüinos y pájaros", animals: byClass("Aves") },
-  { id: "reptiles", group: "tipo", name: "Reptiles", emoji: "🐊", description: "Lagartos, serpientes, tortugas y cocodrilos", animals: byClass("Reptilia") },
-  { id: "anfibios", group: "tipo", name: "Anfibios", emoji: "🐸", description: "Ranas, sapos y salamandras", animals: byClass("Amphibia") },
-  { id: "peces", group: "tipo", name: "Peces", emoji: "🐟", description: "De arrecife, de río, tiburones y rayas", animals: byClass("Actinopterygii", "Chondrichthyes", "Sarcopterygii") },
+  { id: "mamiferos", group: "tipo", name: "Mamíferos", icon: "paw", description: "Felinos, osos, monos, ciervos y más", animals: byClass("Mammalia") },
+  { id: "aves", group: "tipo", name: "Aves", icon: "bird", description: "Rapaces, loros, pingüinos y pájaros", animals: byClass("Aves") },
+  { id: "reptiles", group: "tipo", name: "Reptiles", icon: "turtle", description: "Lagartos, serpientes, tortugas y cocodrilos", animals: byClass("Reptilia") },
+  { id: "anfibios", group: "tipo", name: "Anfibios", icon: "droplets", description: "Ranas, sapos y salamandras", animals: byClass("Amphibia") },
+  { id: "peces", group: "tipo", name: "Peces", icon: "fish", description: "De arrecife, de río, tiburones y rayas", animals: byClass("Actinopterygii", "Chondrichthyes", "Sarcopterygii") },
   {
     id: "invertebrados",
     group: "tipo",
     name: "Insectos e invertebrados",
-    emoji: "🦋",
+    icon: "bug",
     description: "Mariposas, escarabajos, arañas, pulpos y medusas",
     animals: everyAnimal.filter((a) => classOf(a) !== "" && !VERTEBRATES.includes(classOf(a))),
   },
-  { id: "granja", group: "tipo", name: "Granja y mascotas", emoji: "🐄", description: "Animales domésticos", animals: farm },
-  { id: "todas", group: "tipo", name: "Todas las categorías", emoji: "🌍", description: "Una mezcla de todo", animals: everyAnimal },
+  { id: "granja", group: "tipo", name: "Granja y mascotas", icon: "tractor", description: "Animales domésticos", animals: farm },
+  { id: "todas", group: "tipo", name: "Todas las categorías", icon: "grid", description: "Una mezcla de todo", animals: everyAnimal },
 ];

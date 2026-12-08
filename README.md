@@ -1,8 +1,9 @@
-# ¿Qué animal es? 🦙
+# ¿Qué animal es?
 
 Juego web para adivinar animales a partir de fotos reales.
 
 - **Alternativas:** 4 opciones por foto (teclas 1–4), con dificultad fácil, normal o difícil.
+- **Interfaz:** pensada primero para el celular: alternativas grandes al alcance del pulgar, respuesta en una hoja al pie con la especie correcta, su clase y dónde vive, barra de progreso por pregunta e íconos de [Lucide](https://lucide.dev) (sin emoji). Respeta el modo oscuro y la opción de reducir movimiento.
 - **Animales por ronda:** 5, 10, 20 o 30, elegidos al azar dentro de la categoría.
 - **Categorías por región:** Chile autóctono, Sudamérica, África, Asia y Oceanía, Bosques y hielos del norte, y Océanos.
 - **Categorías por tipo de animal:** Mamíferos, Aves, Reptiles, Anfibios, Peces, Insectos e invertebrados, Granja y mascotas, y Todas (unos 770 animales).
