@@ -208,21 +208,174 @@ export const taxonomy: Record<string, Taxon> = {
   Salamandra: [AM, "Caudata", "Salamandridae", "salamandra"],
 
   // Peces
-  Amphiprion: [F, "Perciformes", "Pomacentridae", "pez"],
-  Arothron: [F, "Tetraodontiformes", "Tetraodontidae", "pez"],
-  Hippocampus: [F, "Syngnathiformes", "Syngnathidae", "pez"],
-  Pygocentrus: [F, "Characiformes", "Serrasalmidae", "pez"],
-  Xiphias: [F, "Istiophoriformes", "Xiphiidae", "pez"],
+  Amphiprion: [F, "Perciformes", "Pomacentridae", "pez-arrecife"],
+  Arothron: [F, "Tetraodontiformes", "Tetraodontidae", "pez-globo"],
+  Hippocampus: [F, "Syngnathiformes", "Syngnathidae", "caballito"],
+  Pygocentrus: [F, "Characiformes", "Serrasalmidae", "pez-rio"],
+  Xiphias: [F, "Istiophoriformes", "Xiphiidae", "picudo"],
   // Tiburones y rayas
   Carcharodon: ["Chondrichthyes", "Lamniformes", "Lamnidae", "tiburon"],
-  Mobula: ["Chondrichthyes", "Myliobatiformes", "Mobulidae", "tiburon"],
+  Mobula: ["Chondrichthyes", "Myliobatiformes", "Mobulidae", "raya"],
   Rhincodon: ["Chondrichthyes", "Orectolobiformes", "Rhincodontidae", "tiburon"],
   // Invertebrados marinos
-  Asterias: ["Asteroidea", "Forcipulatida", "Asteriidae", "invertebrado"],
-  Aurelia: ["Scyphozoa", "Semaeostomeae", "Ulmaridae", "invertebrado"],
-  Octopus: ["Cephalopoda", "Octopoda", "Octopodidae", "invertebrado"],
+  Asterias: ["Asteroidea", "Forcipulatida", "Asteriidae", "equinodermo"],
+  Aurelia: ["Scyphozoa", "Semaeostomeae", "Ulmaridae", "medusa"],
+  Octopus: ["Cephalopoda", "Octopoda", "Octopodidae", "cefalopodo"],
 };
 
+/**
+ * Grupos visuales más finos, por género o por nombre científico completo.
+ * Separan animales que comparten orden o familia pero se distinguen a simple vista
+ * (un tucán no se confunde con un chincol, ni un koala con un canguro).
+ */
+const LOOK_OVERRIDES: Record<string, string> = {
+  // Aves
+  Ramphastos: "tucan",
+  Pteroglossus: "tucan",
+  Bucorvus: "tucan",
+  Campephilus: "carpintero",
+  Colaptes: "carpintero",
+  Veniliornis: "carpintero",
+  Dendrocopos: "carpintero",
+  Alcedo: "martin",
+  Megaceryle: "martin",
+  Dacelo: "martin",
+  Merops: "martin",
+  Coracias: "martin",
+  Phoenicopterus: "flamenco",
+  Phoenicoparrus: "flamenco",
+  Platalea: "flamenco",
+  Pelecanus: "pelicano",
+  Sula: "pelicano",
+  Leucocarbo: "pelicano",
+  Nannopterum: "pelicano",
+  Fregata: "pelicano",
+  Vanellus: "playera",
+  Himantopus: "playera",
+  Haematopus: "playera",
+  Charadrius: "playera",
+  Numenius: "playera",
+  // Marsupiales y xenartros
+  Osphranter: "canguro",
+  Notamacropus: "canguro",
+  Macropus: "canguro",
+  Setonix: "canguro",
+  Dendrolagus: "canguro",
+  Phascolarctos: "koala",
+  Vombatus: "koala",
+  Lasiorhinus: "koala",
+  Spilocuscus: "koala",
+  Trichosurus: "koala",
+  Bradypus: "perezoso",
+  Choloepus: "perezoso",
+  Myrmecophaga: "hormiguero",
+  Tamandua: "hormiguero",
+  Cyclopes: "hormiguero",
+  Orycteropus: "hormiguero",
+  // Carnívoros pequeños
+  Conepatus: "zorrillo",
+  Mephitis: "zorrillo",
+  Spilogale: "zorrillo",
+  Suricata: "mangosta",
+  Herpestes: "mangosta",
+  Mungos: "mangosta",
+  Urva: "mangosta",
+  Genetta: "mangosta",
+  // Cetáceos: delfines (el resto son ballenas)
+  Tursiops: "delfin",
+  Orcinus: "delfin",
+  Inia: "delfin",
+  Monodon: "delfin",
+  Cephalorhynchus: "delfin",
+  Lagenorhynchus: "delfin",
+  Phocoena: "delfin",
+  Sotalia: "delfin",
+  Delphinus: "delfin",
+  Globicephala: "delfin",
+  Delphinapterus: "delfin",
+  Platanista: "delfin",
+  // Bóvidos: cabras y ovejas, antílopes (el resto es ganado)
+  Capra: "cabra",
+  Ovis: "cabra",
+  Rupicapra: "cabra",
+  Oreamnos: "cabra",
+  Budorcas: "cabra",
+  Connochaetes: "antilope",
+  Aepyceros: "antilope",
+  Eudorcas: "antilope",
+  Nanger: "antilope",
+  Antidorcas: "antilope",
+  Oryx: "antilope",
+  Hippotragus: "antilope",
+  Damaliscus: "antilope",
+  "Tragelaphus strepsiceros": "antilope",
+  "Tragelaphus oryx": "antilope",
+  // Elefantes (rinocerontes e hipopótamos siguen juntos)
+  Loxodonta: "elefante",
+  Elephas: "elefante",
+  // Reptiles
+  Chamaeleo: "camaleon",
+  Furcifer: "camaleon",
+  Trioceros: "camaleon",
+  Brookesia: "camaleon",
+  Eublepharis: "gecko",
+  Gekko: "gecko",
+  Phelsuma: "gecko",
+  Uroplatus: "gecko",
+  Tarentola: "gecko",
+  Chelonia: "tortuga-marina",
+  Dermochelys: "tortuga-marina",
+  Eretmochelys: "tortuga-marina",
+  Caretta: "tortuga-marina",
+  Lepidochelys: "tortuga-marina",
+};
+
+/** Grupo más amplio de cada grupo visual fino: el siguiente mejor reemplazo cuando no alcanzan. */
+const LOOK_PARENT: Record<string, string> = {
+  "felino-grande": "felino",
+  "felino-pequeño": "felino",
+  simio: "primate",
+  elefante: "paquidermo",
+  ganado: "bovido",
+  antilope: "bovido",
+  cabra: "bovido",
+  jirafido: "bovido",
+  delfin: "cetaceo",
+  canguro: "marsupial",
+  koala: "marsupial",
+  perezoso: "xenartro",
+  hormiguero: "xenartro",
+  zorrillo: "carnivoro-pequeño",
+  mangosta: "carnivoro-pequeño",
+  tucan: "pajaro",
+  carpintero: "pajaro",
+  martin: "pajaro",
+  colibri: "pajaro",
+  flamenco: "zancuda",
+  pelicano: "zancuda",
+  playera: "zancuda",
+  camaleon: "lagarto",
+  gecko: "lagarto",
+  "tortuga-marina": "tortuga",
+  "pez-arrecife": "pez",
+  "pez-globo": "pez",
+  "pez-rio": "pez",
+  caballito: "pez",
+  picudo: "pez",
+  raya: "tiburon",
+  cefalopodo: "invertebrado",
+  medusa: "invertebrado",
+  equinodermo: "invertebrado",
+};
+
+export function lookParent(look: string): string {
+  return LOOK_PARENT[look] ?? look;
+}
+
 export function taxonOf(scientific: string): Taxon | undefined {
-  return lookalikeTaxa[scientific] ?? taxonomy[scientific.split(" ")[0] ?? ""];
+  const genus = scientific.split(" ")[0] ?? "";
+  const base = lookalikeTaxa[scientific] ?? taxonomy[genus];
+  if (!base) return undefined;
+  const look = LOOK_OVERRIDES[scientific] ?? LOOK_OVERRIDES[genus] ?? (base[3] === "bovido" ? "ganado" : base[3]);
+  return [base[0], base[1], base[2], look];
 }

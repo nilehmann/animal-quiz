@@ -193,7 +193,7 @@ const birds: Animal[] = [
 ];
 
 const reptiles: Animal[] = [
-  { name: "Camaleón", scientific: "Chamaeleo calyptratus", aliases: ["camaleón velado", "camaleón de yemen"] },
+  { name: "Camaleón velado", scientific: "Chamaeleo calyptratus", aliases: ["camaleón", "camaleón de yemen"] },
   { name: "Iguana verde", scientific: "Iguana iguana", aliases: ["iguana"] },
   { name: "Cobra real", scientific: "Ophiophagus hannah", aliases: ["cobra"] },
   { name: "Pitón reticulada", scientific: "Malayopython reticulatus", aliases: ["pitón"] },

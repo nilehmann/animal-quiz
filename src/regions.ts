@@ -137,6 +137,11 @@ export function allowedRegions(categoryId: string): Set<Region> | undefined {
   return new Set(region === "sudamerica" ? ["sudamerica", "chile"] : [region]);
 }
 
+/** Regiones vecinas: si no alcanzan las alternativas locales, se prefieren antes que las del resto del mundo. */
+export function nearRegions(categoryId: string): Set<Region> | undefined {
+  return categoryId === "chile" ? new Set<Region>(["sudamerica"]) : undefined;
+}
+
 function plain(text: string): string {
   return text
     .toLowerCase()

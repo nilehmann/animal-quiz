@@ -1,7 +1,7 @@
 import type { Animal, Category } from "./animals";
 import { lookalikes } from "./lookalikes";
-import { allowedRegions, cueRegions, intersects, regionsOf } from "./regions";
-import { taxonOf } from "./taxonomy";
+import { allowedRegions, cueRegions, intersects, nearRegions, regionsOf } from "./regions";
+import { lookParent, taxonOf } from "./taxonomy";
 
 export type Mode = "alternativas" | "texto";
 
@@ -91,6 +91,7 @@ export function similarity(a: Animal, b: Animal): number {
   const [clsB, orderB, familyB, lookB] = tb;
   let score = 0;
   if (lookA === lookB) score += 5;
+  else if (lookParent(lookA) === lookParent(lookB)) score += 3;
   if (familyA === familyB) score += 3;
   if (orderA === orderB) score += 2;
   if (clsA === clsB) score += 1;
@@ -134,8 +135,12 @@ interface Candidate {
   score: number;
   sameClass: boolean;
   sameLook: boolean;
+  /** Mismo grupo amplio (elefante y rinoceronte; delfín y ballena). */
+  sameParent: boolean;
   /** Vive en la región de la categoría (o la categoría no es geográfica). */
   local: boolean;
+  /** Vive en una región vecina (Sudamérica, para la categoría Chile). */
+  near: boolean;
 }
 
 function byScoreWithJitter(candidates: Candidate[], jitter: number): Candidate[] {
@@ -169,6 +174,7 @@ export function pickDistractors(
 ): Animal[] {
   const inCategory = new Set(category.animals.map((a) => a.scientific));
   const allowed = allowedRegions(category.id);
+  const near = nearRegions(category.id);
   const answerLook = taxonOf(answer.scientific)?.[3];
   const answerHead = headWord(answer.name);
   const source = difficulty === "facil" ? allAnimals : [...allAnimals, ...lookalikes];
@@ -194,7 +200,9 @@ export function pickDistractors(
       score,
       sameClass: sim >= 1,
       sameLook: answerLook !== undefined && taxonOf(animal.scientific)?.[3] === answerLook,
+      sameParent: answerLook !== undefined && lookParent(taxonOf(animal.scientific)?.[3] ?? "") === lookParent(answerLook),
       local,
+      near: !local && near !== undefined && intersects(regionsOf(animal), near),
     });
   }
 
@@ -212,15 +220,22 @@ export function pickDistractors(
       ),
     ];
   } else {
+    // Que se vean parecidos importa más que la región: si la respuesta fuera el único elefante entre
+    // rinocerontes, se adivinaría sin saber nada.
     // 1) Mismo grupo visual y de la región.
-    // 2) Parientes de la región (misma familia): en Chile, el puma va con la güiña antes que con el león.
+    // 2) Mismo grupo visual de una región vecina (para Chile, Sudamérica: el huillín con la nutria neotropical).
     // 3) Mismo grupo visual de otras regiones (sin nombres que delaten su origen).
+    // 4) Parientes de la región (misma familia o grupo amplio): el búfalo africano con antílopes africanos.
+    // 5) Mismo grupo amplio de una región vecina, y luego de cualquier región.
     // Normal elige al azar dentro de cada nivel (favoreciendo a los más parecidos); difícil, los más parecidos.
     const answerFamily = taxonOf(answer.scientific)?.[2];
     const tiers = [
       (c: Candidate): boolean => c.sameLook && c.local,
-      (c: Candidate): boolean => c.local && taxonOf(c.animal.scientific)?.[2] === answerFamily,
+      (c: Candidate): boolean => c.sameLook && c.near,
       (c: Candidate): boolean => c.sameLook,
+      (c: Candidate): boolean => c.local && (c.sameParent || taxonOf(c.animal.scientific)?.[2] === answerFamily),
+      (c: Candidate): boolean => c.sameParent && c.near,
+      (c: Candidate): boolean => c.sameParent,
     ];
     picked = [];
     for (const inTier of tiers) {
