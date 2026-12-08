@@ -2,7 +2,8 @@
 
 Juego web para adivinar animales a partir de fotos reales.
 
-- **Dos modos:** *Alternativas* (4 opciones; teclas 1–4; dificultad fácil, normal o difícil) y *Texto libre* (escribes el nombre; tolera tildes, artículos y pequeños errores de ortografía, con pista opcional que vale medio punto).
+- **Alternativas:** 4 opciones por foto (teclas 1–4), con dificultad fácil, normal o difícil.
+- **Animales por ronda:** 5, 10, 20 o 30, elegidos al azar dentro de la categoría.
 - **Categorías por región:** Chile autóctono, Sudamérica, África, Asia y Oceanía, Bosques y hielos del norte, y Océanos.
 - **Categorías por tipo de animal:** Mamíferos, Aves, Reptiles, Anfibios, Peces, Insectos e invertebrados, Granja y mascotas, y Todas (unos 770 animales).
 - **Fotos:** se descargan en el navegador desde la [API de iNaturalist](https://api.inaturalist.org/v1/docs/) (gratis, sin clave). Si una especie no tiene foto, se usa el resumen de Wikipedia. Cada foto muestra su autor y licencia.
@@ -44,7 +45,7 @@ Nunca se muestran juntos dos animales que harían la pregunta ambigua: si un nom
 
 ## Agregar animales
 
-Edita `src/animals.ts`. Cada animal necesita su nombre en español, su nombre científico (para buscar la foto) y, opcionalmente, otros nombres aceptados en `aliases`. Si el género es nuevo, agrégalo en `src/taxonomy.ts`. La forma más fácil de sumar animales es agregarlos a un grupo de `src/lookalikes.ts`: así aparecen como pregunta y como alternativa de los animales parecidos.
+Edita `src/animals.ts`. Cada animal necesita su nombre en español, su nombre científico (para buscar la foto) y, opcionalmente, otros nombres en `aliases` (sirven para no mostrar juntas alternativas ambiguas). Si el género es nuevo, agrégalo en `src/taxonomy.ts`. La forma más fácil de sumar animales es agregarlos a un grupo de `src/lookalikes.ts`: así aparecen como pregunta y como alternativa de los animales parecidos.
 
 ## Publicación
 

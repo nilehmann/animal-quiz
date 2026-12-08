@@ -3,8 +3,6 @@ import { lookalikes } from "./lookalikes";
 import { allowedRegions, cueRegions, intersects, nearRegions, regionsOf } from "./regions";
 import { lookParent, taxonOf } from "./taxonomy";
 
-export type Mode = "alternativas" | "texto";
-
 export function shuffle<T>(items: readonly T[]): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
@@ -29,52 +27,6 @@ export function normalize(text: string): string {
     .filter(Boolean);
   while (words.length > 1 && STOPWORDS.has(words[0]!)) words.shift();
   return words.join(" ");
-}
-
-/** Igual que normalize, pero además trata la ñ como n (para tolerar teclados sin ñ). */
-function loose(text: string): string {
-  return normalize(text).replace(/ñ/g, "n");
-}
-
-export function levenshtein(a: string, b: string): number {
-  const prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    let diag = prev[0]!;
-    prev[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const tmp = prev[j]!;
-      prev[j] = Math.min(prev[j]! + 1, prev[j - 1]! + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
-      diag = tmp;
-    }
-  }
-  return prev[b.length]!;
-}
-
-function allowedTypos(length: number): number {
-  if (length <= 4) return 0;
-  if (length <= 8) return 1;
-  return 2;
-}
-
-export type MatchResult = { kind: "exact"; matched: string } | { kind: "close"; matched: string } | { kind: "wrong" };
-
-export function acceptedNames(animal: Animal, extra: string[] = []): string[] {
-  return [animal.name, ...(animal.aliases ?? []), ...extra];
-}
-
-/** Compara una respuesta escrita con los nombres aceptados de un animal. */
-export function checkAnswer(input: string, names: string[]): MatchResult {
-  const guess = loose(input);
-  if (!guess) return { kind: "wrong" };
-  let best: { name: string; dist: number } | undefined;
-  for (const name of names) {
-    const target = loose(name);
-    if (!target) continue;
-    if (guess === target) return { kind: "exact", matched: name };
-    const dist = levenshtein(guess, target);
-    if (dist <= allowedTypos(target.length) && (!best || dist < best.dist)) best = { name, dist };
-  }
-  return best ? { kind: "close", matched: best.name } : { kind: "wrong" };
 }
 
 export type Difficulty = "facil" | "normal" | "dificil";
@@ -104,9 +56,13 @@ export function similarity(a: Animal, b: Animal): number {
  * - un nombre de uno es el nombre principal del otro (Chungungo, alias «nutria marina», y Nutria marina);
  * - un nombre principal es el otro más un apellido (Cebra y Cebra de Grévy; Leopardo y Leopardo de Amur).
  */
+function allNames(animal: Animal): string[] {
+  return [animal.name, ...(animal.aliases ?? [])];
+}
+
 export function ambiguous(a: Animal, b: Animal): boolean {
-  const namesA = new Set(acceptedNames(a).map(normalize));
-  const namesB = new Set(acceptedNames(b).map(normalize));
+  const namesA = new Set(allNames(a).map(normalize));
+  const namesB = new Set(allNames(b).map(normalize));
   const nameA = normalize(a.name);
   const nameB = normalize(b.name);
   return namesA.has(nameB) || namesB.has(nameA) || nameB.startsWith(nameA + " ") || nameA.startsWith(nameB + " ");
@@ -261,11 +217,4 @@ export function pickDistractors(
   // Si el grupo es muy pequeño, se completa con los más parecidos que queden.
   byScoreWithJitter(candidates, 1).forEach(add);
   return result.map((c) => c.animal);
-}
-
-export function hintFor(name: string): string {
-  return name
-    .split(" ")
-    .map((word) => (word.length <= 2 ? word : word[0] + "·".repeat(word.length - 1)))
-    .join("  ");
 }

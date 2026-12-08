@@ -7,7 +7,7 @@ export interface Animal {
   name: string;
   /** Nombre científico: se usa para buscar la foto en iNaturalist. */
   scientific: string;
-  /** Otros nombres aceptados en el modo de texto libre. */
+  /** Otros nombres del animal: evitan alternativas ambiguas (Chungungo y Nutria marina). */
   aliases?: string[];
 }
 

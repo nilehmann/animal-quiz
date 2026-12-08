@@ -113,28 +113,9 @@ button:disabled {
   cursor: default;
 }
 
-.modes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-}
 
-.mode-card {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-align: left;
-  padding: 14px 16px;
-}
 
-.mode-card span {
-  color: var(--muted);
-}
 
-.mode-card[aria-pressed="true"] {
-  border: 2px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--card));
-}
 
 .difficulty {
   margin-top: 12px;
@@ -337,21 +318,7 @@ footer {
   opacity: 0.55;
 }
 
-.text-form {
-  display: grid;
-  gap: 10px;
-}
 
-.answer-input {
-  font: inherit;
-  font-size: 1.1rem;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--card);
-  color: var(--text);
-  width: 100%;
-}
 
 .actions {
   display: flex;
@@ -360,15 +327,7 @@ footer {
   justify-content: inherit;
 }
 
-.hint {
-  margin: 0;
-  font-family: ui-monospace, monospace;
-  letter-spacing: 0.05em;
-}
 
-.hint:empty {
-  display: none;
-}
 
 .feedback:empty {
   display: none;

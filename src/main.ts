@@ -1,12 +1,14 @@
 import "./style.css";
 import { categories, type Animal, type Category } from "./animals";
 import { fetchPhotos, preloadImage, type AnimalPhoto } from "./api";
-import { acceptedNames, checkAnswer, hintFor, pickDistractors, shuffle, type Difficulty, type Mode } from "./quiz";
+import { pickDistractors, shuffle, type Difficulty } from "./quiz";
 
-const QUESTIONS_PER_GAME = 10;
 const OPTIONS = 4;
-const MODE_KEY = "animal-quiz:mode";
 const DIFFICULTY_KEY = "animal-quiz:difficulty";
+const ROUND_SIZE_KEY = "animal-quiz:round-size";
+/** Animales por ronda que se pueden elegir. */
+const ROUND_SIZES = [5, 10, 20, 30];
+const DEFAULT_ROUND_SIZE = 10;
 
 const DIFFICULTIES: { value: Difficulty; label: string; text: string }[] = [
   { value: "facil", label: "Fácil", text: "Una alternativa parecida y las demás del mismo tipo (aves con aves, mamíferos con mamíferos…)" },
@@ -23,12 +25,10 @@ interface Question {
 interface Answer {
   question: Question;
   correct: boolean;
-  points: number;
   given: string;
 }
 
 interface Game {
-  mode: Mode;
   difficulty: Difficulty;
   category: Category;
   questions: Question[];
@@ -71,21 +71,14 @@ function render(...nodes: Node[]): void {
   window.scrollTo({ top: 0 });
 }
 
-function loadMode(): Mode {
-  const fromHash = location.hash.replace("#", "");
-  if (fromHash === "alternativas" || fromHash === "texto") return fromHash;
-  const stored = localStorage.getItem(MODE_KEY);
-  return stored === "texto" ? "texto" : "alternativas";
+function loadRoundSize(): number {
+  const stored = Number(localStorage.getItem(ROUND_SIZE_KEY));
+  return ROUND_SIZES.includes(stored) ? stored : DEFAULT_ROUND_SIZE;
 }
 
 function loadDifficulty(): Difficulty {
   const stored = localStorage.getItem(DIFFICULTY_KEY);
   return DIFFICULTIES.some((d) => d.value === stored) ? (stored as Difficulty) : "normal";
-}
-
-function saveMode(mode: Mode): void {
-  localStorage.setItem(MODE_KEY, mode);
-  if (currentScreen() === "home") history.replaceState({ screen: "home" }, "", `#${mode}`);
 }
 
 // ---------- Navegación con el botón Atrás del navegador ----------
@@ -119,41 +112,13 @@ window.addEventListener("popstate", () => {
   showHome();
 });
 
-function formatPoints(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ",");
-}
-
 // ---------- Pantalla de inicio ----------
 
 function showHome(): void {
-  let mode = loadMode();
-  history.replaceState({ screen: "home" }, "", `#${mode}`);
-
-  const modeButton = (value: Mode, title: string, text: string): HTMLButtonElement => {
-    const btn = h(
-      "button",
-      { class: "mode-card", type: "button", "aria-pressed": String(mode === value) },
-      h("strong", {}, title),
-      h("span", {}, text),
-    );
-    btn.addEventListener("click", () => {
-      mode = value;
-      saveMode(mode);
-      for (const b of modes.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b === btn));
-      difficultySection.hidden = mode !== "alternativas";
-    });
-    return btn;
-  };
-
-  const modes = h(
-    "div",
-    { class: "modes", role: "group", "aria-label": "Modo de juego" },
-    modeButton("alternativas", "🔘 Alternativas", "Elige entre 4 opciones"),
-    modeButton("texto", "⌨️ Texto libre", "Escribe el nombre del animal"),
-  );
+  history.replaceState({ screen: "home" }, "", "#inicio");
 
   let difficulty = loadDifficulty();
-  const difficultyText = h("p", { class: "muted small difficulty-text" });
+  const difficultyText = h("p", { class: "muted small" });
   const difficultyButtons = DIFFICULTIES.map((d) => {
     const btn = h("button", { type: "button", "aria-pressed": String(d.value === difficulty) }, d.label);
     btn.addEventListener("click", () => {
@@ -171,12 +136,27 @@ function showHome(): void {
     h("div", { class: "segmented", role: "group", "aria-label": "Dificultad de las alternativas" }, h("span", { class: "muted" }, "Dificultad:"), ...difficultyButtons),
     difficultyText,
   );
-  difficultySection.hidden = mode !== "alternativas";
+
+  let roundSize = loadRoundSize();
+  const sizeButtons = ROUND_SIZES.map((n) => {
+    const btn = h("button", { type: "button", "aria-pressed": String(n === roundSize) }, String(n));
+    btn.addEventListener("click", () => {
+      roundSize = n;
+      localStorage.setItem(ROUND_SIZE_KEY, String(n));
+      sizeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(ROUND_SIZES[i] === roundSize)));
+    });
+    return btn;
+  });
+  const sizeSection = h(
+    "div",
+    { class: "difficulty" },
+    h("div", { class: "segmented", role: "group", "aria-label": "Animales por ronda" }, h("span", { class: "muted" }, "Animales por ronda:"), ...sizeButtons),
+  );
 
   const categoryButton = (cat: Category): HTMLElement =>
     h(
       "button",
-      { class: "category", type: "button", onclick: () => void startGame(mode, cat) },
+      { class: "category", type: "button", onclick: () => void startGame(cat) },
       h("span", { class: "emoji", "aria-hidden": "true" }, cat.emoji),
       h("strong", {}, cat.name),
       h("span", { class: "muted" }, cat.description),
@@ -198,7 +178,7 @@ function showHome(): void {
       h("h1", {}, "¿Qué animal es?"),
       h("p", { class: "muted" }, "Mira la foto y adivina el nombre del animal."),
     ),
-    h("section", {}, h("h2", {}, "1. Elige el modo"), modes, difficultySection),
+    h("section", {}, h("h2", {}, "1. Configura la partida"), difficultySection, sizeSection),
     h("section", {}, h("h2", {}, "2. Elige una categoría"), grid),
     footer(),
   );
@@ -237,14 +217,15 @@ function showError(message: string, retry: () => void): void {
   );
 }
 
-async function startGame(mode: Mode, category: Category): Promise<void> {
+async function startGame(category: Category): Promise<void> {
   const difficulty = loadDifficulty();
+  const roundSize = loadRoundSize();
   const token = ++navToken;
   if (currentScreen() === "home") history.pushState({ screen: "game" }, "", "#jugar");
   showLoading("Buscando fotos de animales…");
   const allAnimals = categories.find((c) => c.id === "todas")?.animals ?? category.animals;
   // Se piden algunas extra por si alguna especie no tiene foto.
-  const candidates = shuffle(category.animals).slice(0, QUESTIONS_PER_GAME + 3);
+  const candidates = shuffle(category.animals).slice(0, roundSize + Math.max(3, Math.ceil(roundSize / 4)));
 
   let photos: Map<Animal, AnimalPhoto>;
   try {
@@ -254,9 +235,9 @@ async function startGame(mode: Mode, category: Category): Promise<void> {
   }
   if (token !== navToken) return;
 
-  const chosen = candidates.filter((a) => photos.has(a)).slice(0, QUESTIONS_PER_GAME);
+  const chosen = candidates.filter((a) => photos.has(a)).slice(0, roundSize);
   if (chosen.length === 0) {
-    showError("No se pudieron descargar las fotos. Revisa tu conexión a internet.", () => void startGame(mode, category));
+    showError("No se pudieron descargar las fotos. Revisa tu conexión a internet.", () => void startGame(category));
     return;
   }
 
@@ -271,7 +252,7 @@ async function startGame(mode: Mode, category: Category): Promise<void> {
   if (token !== navToken) return;
   for (const q of questions.slice(1)) void preloadImage(q.photo).catch(() => undefined);
 
-  showQuestion({ mode, difficulty, category, questions, index: 0, answers: [] });
+  showQuestion({ difficulty, category, questions, index: 0, answers: [] });
 }
 
 // ---------- Pregunta ----------
@@ -296,14 +277,14 @@ function photoFigure(photo: AnimalPhoto): HTMLElement {
 
 function showQuestion(game: Game): void {
   const question = game.questions[game.index]!;
-  const score = game.answers.reduce((sum, a) => sum + a.points, 0);
+  const score = game.answers.filter((a) => a.correct).length;
 
   const top = h(
     "div",
     { class: "topbar" },
     h("button", { class: "link", type: "button", onclick: goHome }, "← Salir"),
     h("span", { class: "muted" }, `${game.category.emoji} ${game.category.name}`),
-    h("span", { class: "score" }, `${formatPoints(score)} pts`),
+    h("span", { class: "score" }, `${score} pts`),
   );
 
   const progress = h("div", { class: "progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(game.questions.length), "aria-valuenow": String(game.index) });
@@ -312,8 +293,8 @@ function showQuestion(game: Game): void {
   const feedback = h("div", { class: "feedback", "aria-live": "polite" });
   const body = h("div", { class: "answer-area" });
 
-  const finish = (correct: boolean, points: number, given: string, title: string): void => {
-    game.answers.push({ question, correct, points, given });
+  const finish = (correct: boolean, given: string, title: string): void => {
+    game.answers.push({ question, correct, given });
     const isLast = game.index + 1 >= game.questions.length;
     const next = h(
       "button",
@@ -350,77 +331,22 @@ function showQuestion(game: Game): void {
     });
   };
 
-  // Se activa después de render(), que limpia el manejador anterior.
-  let initialKeys: ((e: KeyboardEvent) => void) | undefined;
-
-  if (game.mode === "alternativas") {
-    const buttons = question.options.map((option, i) =>
-      h("button", { class: "option", type: "button", "data-key": String(i + 1) }, h("span", { class: "key" }, String(i + 1)), option.name),
-    );
-    const choose = (i: number): void => {
-      const option = question.options[i];
-      if (!option || buttons.some((b) => b.disabled)) return;
-      const correct = option === question.animal;
-      buttons.forEach((b, j) => {
-        b.disabled = true;
-        if (question.options[j] === question.animal) b.classList.add("right");
-        else if (j === i) b.classList.add("wrong");
-      });
-      finish(correct, correct ? 1 : 0, option.name, correct ? "✅ ¡Correcto!" : "❌ No era ese");
-    };
-    buttons.forEach((b, i) => b.addEventListener("click", () => choose(i)));
-    body.append(h("div", { class: "options" }, ...buttons));
-    initialKeys = (e) => {
-      const n = Number(e.key);
-      if (n >= 1 && n <= buttons.length) choose(n - 1);
-    };
-  } else {
-    let usedHint = false;
-    const input = h("input", {
-      type: "text",
-      class: "answer-input",
-      placeholder: "Escribe el nombre…",
-      autocomplete: "off",
-      autocapitalize: "none",
-      spellcheck: "false",
-      "aria-label": "Nombre del animal",
+  const buttons = question.options.map((option, i) =>
+    h("button", { class: "option", type: "button", "data-key": String(i + 1) }, h("span", { class: "key" }, String(i + 1)), option.name),
+  );
+  const choose = (i: number): void => {
+    const option = question.options[i];
+    if (!option || buttons.some((b) => b.disabled)) return;
+    const correct = option === question.animal;
+    buttons.forEach((b, j) => {
+      b.disabled = true;
+      if (question.options[j] === question.animal) b.classList.add("right");
+      else if (j === i) b.classList.add("wrong");
     });
-    const hint = h("p", { class: "hint muted" });
-    const submit = h("button", { class: "primary", type: "submit" }, "Responder");
-    const hintBtn = h("button", { type: "button" }, "💡 Pista");
-    const skipBtn = h("button", { type: "button" }, "No sé");
-    const form = h("form", { class: "text-form" }, input, h("div", { class: "actions" }, submit, hintBtn, skipBtn), hint);
-
-    const lock = (): void => {
-      for (const el of [input, submit, hintBtn, skipBtn]) el.disabled = true;
-    };
-    hintBtn.addEventListener("click", () => {
-      usedHint = true;
-      hint.textContent = `Pista: ${hintFor(question.animal.name)}  (la pista vale medio punto)`;
-      input.focus();
-    });
-    skipBtn.addEventListener("click", () => {
-      lock();
-      finish(false, 0, "", "🤷 Sin respuesta");
-    });
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const value = input.value.trim();
-      if (!value) {
-        input.focus();
-        return;
-      }
-      const extra = question.photo.commonName ? [question.photo.commonName] : [];
-      const result = checkAnswer(value, acceptedNames(question.animal, extra));
-      lock();
-      const points = result.kind === "wrong" ? 0 : usedHint ? 0.5 : 1;
-      if (result.kind === "exact") finish(true, points, value, "✅ ¡Correcto!");
-      else if (result.kind === "close") finish(true, points, value, `✅ ¡Correcto! (ojo con la ortografía: «${result.matched}»)`);
-      else finish(false, 0, value, `❌ «${value}» no es correcto`);
-    });
-    body.append(form);
-    queueMicrotask(() => input.focus());
-  }
+    finish(correct, option.name, correct ? "✅ ¡Correcto!" : "❌ No era ese");
+  };
+  buttons.forEach((b, i) => b.addEventListener("click", () => choose(i)));
+  body.append(h("div", { class: "options" }, ...buttons));
 
   render(
     top,
@@ -439,46 +365,33 @@ function showQuestion(game: Game): void {
       ),
     ),
   );
-  if (initialKeys) setKeyHandler(initialKeys);
+  // Después de render(), que limpia el manejador anterior.
+  setKeyHandler((e) => {
+    const n = Number(e.key);
+    if (n >= 1 && n <= buttons.length) choose(n - 1);
+  });
 }
 
 // ---------- Resultados ----------
 
 function showResults(game: Game): void {
   const total = game.questions.length;
-  const score = game.answers.reduce((sum, a) => sum + a.points, 0);
+  const score = game.answers.filter((a) => a.correct).length;
   const ratio = score / total;
   const message =
     ratio === 1 ? "🏆 ¡Perfecto! Eres un experto en fauna." : ratio >= 0.7 ? "🎉 ¡Muy bien!" : ratio >= 0.4 ? "👍 Nada mal, sigue practicando." : "🌱 ¡A seguir aprendiendo!";
-
-  const otherMode: Mode = game.mode === "alternativas" ? "texto" : "alternativas";
 
   render(
     h(
       "div",
       { class: "panel center" },
       h("h2", {}, message),
-      h("p", { class: "big" }, `${formatPoints(score)} / ${total}`),
-      h("p", { class: "muted" }, `${game.category.emoji} ${game.category.name} · ${
-          game.mode === "alternativas"
-            ? `Alternativas (${DIFFICULTIES.find((d) => d.value === game.difficulty)!.label.toLowerCase()})`
-            : "Texto libre"
-        }`),
+      h("p", { class: "big" }, `${score} / ${total}`),
+      h("p", { class: "muted" }, `${game.category.emoji} ${game.category.name} · Dificultad ${DIFFICULTIES.find((d) => d.value === game.difficulty)!.label.toLowerCase()}`),
       h(
         "div",
         { class: "actions" },
-        h("button", { class: "primary", type: "button", onclick: () => void startGame(game.mode, game.category) }, "Jugar de nuevo"),
-        h(
-          "button",
-          {
-            type: "button",
-            onclick: () => {
-              saveMode(otherMode);
-              void startGame(otherMode, game.category);
-            },
-          },
-          otherMode === "texto" ? "Probar con texto libre" : "Probar con alternativas",
-        ),
+        h("button", { class: "primary", type: "button", onclick: () => void startGame(game.category) }, "Jugar de nuevo"),
         h("button", { type: "button", onclick: goHome }, "Cambiar categoría"),
       ),
     ),
@@ -495,7 +408,7 @@ function showResults(game: Game): void {
             {},
             h("strong", {}, `${a.correct ? "✅" : "❌"} ${a.question.animal.name}`),
             h("div", { class: "muted small" }, h("em", {}, a.question.animal.scientific)),
-            !a.correct && a.given ? h("div", { class: "small" }, `Tu respuesta: ${a.given}`) : null,
+            !a.correct ? h("div", { class: "small" }, `Tu respuesta: ${a.given}`) : null,
           ),
         ),
       ),
