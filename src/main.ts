@@ -85,8 +85,39 @@ function loadDifficulty(): Difficulty {
 
 function saveMode(mode: Mode): void {
   localStorage.setItem(MODE_KEY, mode);
-  history.replaceState(null, "", `#${mode}`);
+  if (currentScreen() === "home") history.replaceState({ screen: "home" }, "", `#${mode}`);
 }
+
+// ---------- Navegación con el botón Atrás del navegador ----------
+// El historial tiene una entrada para el inicio y otra para la partida (preguntas y resultados).
+// Atrás desde una partida vuelve al inicio.
+
+type Screen = "home" | "game";
+
+/** Cambia con cada navegación; una carga que termina tarde no debe mostrar nada si el usuario ya salió. */
+let navToken = 0;
+
+function currentScreen(): Screen {
+  const state: unknown = history.state;
+  return typeof state === "object" && state !== null && (state as { screen?: unknown }).screen === "game" ? "game" : "home";
+}
+
+/** Vuelve al inicio pasando por el historial, para que Atrás y los botones de la app coincidan. */
+function goHome(): void {
+  if (currentScreen() === "game") history.back();
+  else showHome();
+}
+
+window.addEventListener("popstate", () => {
+  navToken++;
+  // Adelante hacia una partida que ya se dejó: no se puede restaurar, así que se vuelve al inicio
+  // sin agregar entradas al historial (Atrás desde el inicio sigue saliendo de la app).
+  if (currentScreen() === "game") {
+    history.back();
+    return;
+  }
+  showHome();
+});
 
 function formatPoints(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ",");
@@ -96,6 +127,7 @@ function formatPoints(n: number): string {
 
 function showHome(): void {
   let mode = loadMode();
+  history.replaceState({ screen: "home" }, "", `#${mode}`);
 
   const modeButton = (value: Mode, title: string, text: string): HTMLButtonElement => {
     const btn = h(
@@ -196,7 +228,7 @@ function showError(message: string, retry: () => void): void {
         "div",
         { class: "actions" },
         h("button", { class: "primary", type: "button", onclick: retry }, "Reintentar"),
-        h("button", { type: "button", onclick: showHome }, "Volver al inicio"),
+        h("button", { type: "button", onclick: goHome }, "Volver al inicio"),
       ),
     ),
   );
@@ -204,6 +236,8 @@ function showError(message: string, retry: () => void): void {
 
 async function startGame(mode: Mode, category: Category): Promise<void> {
   const difficulty = loadDifficulty();
+  const token = ++navToken;
+  if (currentScreen() === "home") history.pushState({ screen: "game" }, "", "#jugar");
   showLoading("Buscando fotos de animales…");
   const allAnimals = categories.find((c) => c.id === "todas")?.animals ?? category.animals;
   // Se piden algunas extra por si alguna especie no tiene foto.
@@ -215,6 +249,7 @@ async function startGame(mode: Mode, category: Category): Promise<void> {
   } catch {
     photos = new Map();
   }
+  if (token !== navToken) return;
 
   const chosen = candidates.filter((a) => photos.has(a)).slice(0, QUESTIONS_PER_GAME);
   if (chosen.length === 0) {
@@ -230,6 +265,7 @@ async function startGame(mode: Mode, category: Category): Promise<void> {
 
   // Espera solo la primera foto; el resto se descarga en segundo plano.
   await preloadImage(questions[0]!.photo).catch(() => undefined);
+  if (token !== navToken) return;
   for (const q of questions.slice(1)) void preloadImage(q.photo).catch(() => undefined);
 
   showQuestion({ mode, difficulty, category, questions, index: 0, answers: [] });
@@ -262,7 +298,7 @@ function showQuestion(game: Game): void {
   const top = h(
     "div",
     { class: "topbar" },
-    h("button", { class: "link", type: "button", onclick: showHome }, "← Salir"),
+    h("button", { class: "link", type: "button", onclick: goHome }, "← Salir"),
     h("span", { class: "muted" }, `${game.category.emoji} ${game.category.name}`),
     h("span", { class: "score" }, `${formatPoints(score)} pts`),
   );
@@ -440,7 +476,7 @@ function showResults(game: Game): void {
           },
           otherMode === "texto" ? "Probar con texto libre" : "Probar con alternativas",
         ),
-        h("button", { type: "button", onclick: showHome }, "Cambiar categoría"),
+        h("button", { type: "button", onclick: goHome }, "Cambiar categoría"),
       ),
     ),
     h(
