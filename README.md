@@ -5,7 +5,6 @@ Juego web para adivinar animales a partir de fotos reales.
 - **Dos modos:** *Alternativas* (4 opciones; teclas 1–4; dificultad fácil, normal o difícil) y *Texto libre* (escribes el nombre; tolera tildes, artículos y pequeños errores de ortografía, con pista opcional que vale medio punto).
 - **Categorías por región:** Chile autóctono, Sudamérica, África, Asia y Oceanía, Bosques y hielos del norte, y Océanos.
 - **Categorías por tipo de animal:** Mamíferos, Aves, Reptiles, Anfibios, Peces, Insectos e invertebrados, Granja y mascotas, y Todas (unos 770 animales).
-- **Sin repeticiones:** el juego recuerda en el navegador los animales que ya salieron y pregunta primero los que no has visto; solo vuelve a uno cuando ya pasaste por toda la categoría.
 - **Fotos:** se descargan en el navegador desde la [API de iNaturalist](https://api.inaturalist.org/v1/docs/) (gratis, sin clave). Si una especie no tiene foto, se usa el resumen de Wikipedia. Cada foto muestra su autor y licencia.
 
 ## Desarrollo

@@ -237,51 +237,14 @@ function showError(message: string, retry: () => void): void {
   );
 }
 
-// ---------- Animales vistos ----------
-
-const SEEN_KEY = "animal-quiz:seen:v1";
-/** Cuántos animales recientes se recuerdan para no repetirlos (más que cualquier categoría). */
-const SEEN_LIMIT = 1000;
-
-function loadSeen(): string[] {
-  try {
-    const data: unknown = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
-    return Array.isArray(data) ? data.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Guarda los animales de esta partida al final de la lista (los más recientes). */
-function rememberSeen(animals: Animal[]): void {
-  const now = new Set(animals.map((a) => a.scientific));
-  const seen = [...loadSeen().filter((s) => !now.has(s)), ...now].slice(-SEEN_LIMIT);
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
-  } catch {
-    // Sin almacenamiento disponible: solo se pierde el recuerdo.
-  }
-}
-
-/**
- * Baraja los animales con los nunca vistos primero y luego los vistos hace más tiempo,
- * para que no se repitan hasta haber pasado por toda la categoría.
- */
-function freshFirst(animals: Animal[]): Animal[] {
-  const order = new Map(loadSeen().map((s, i) => [s, i]));
-  const unseen = shuffle(animals.filter((a) => !order.has(a.scientific)));
-  const seen = shuffle(animals.filter((a) => order.has(a.scientific))).sort((a, b) => order.get(a.scientific)! - order.get(b.scientific)!);
-  return [...unseen, ...seen];
-}
-
 async function startGame(mode: Mode, category: Category): Promise<void> {
   const difficulty = loadDifficulty();
   const token = ++navToken;
   if (currentScreen() === "home") history.pushState({ screen: "game" }, "", "#jugar");
   showLoading("Buscando fotos de animales…");
   const allAnimals = categories.find((c) => c.id === "todas")?.animals ?? category.animals;
-  // Primero los animales que no han salido hace poco; se piden algunos extra por si alguno no tiene foto.
-  const candidates = freshFirst(category.animals).slice(0, QUESTIONS_PER_GAME + 3);
+  // Se piden algunas extra por si alguna especie no tiene foto.
+  const candidates = shuffle(category.animals).slice(0, QUESTIONS_PER_GAME + 3);
 
   let photos: Map<Animal, AnimalPhoto>;
   try {
@@ -297,7 +260,6 @@ async function startGame(mode: Mode, category: Category): Promise<void> {
     return;
   }
 
-  rememberSeen(chosen);
   const questions: Question[] = chosen.map((animal) => ({
     animal,
     photo: photos.get(animal)!,
